@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#faf9f6"><title>이야기섬 · 캔버스 갤러리</title>
+<link rel="icon" href="/gallery-mark.svg"><link rel="stylesheet" href="/style.css"><script defer src="/flow.js"></script><script defer src="/app.js"></script>
+</head>
+<body>
+<svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.7" cy="9.3" r="1.5"/><path d="m4 17 5-5 3.5 3.5 2.5-2.5 5 5"/></symbol>
+  <symbol id="arrow-up" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></symbol>
+  <symbol id="add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="save" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
+  <symbol id="two" viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="2"/><path d="M10 2v16M2 10h16"/></symbol>
+  <symbol id="three" viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="2"/><path d="M7.4 2v16m5.2-16v16M2 7.4h16M2 12.6h16"/></symbol>
+</svg>
+<header class="bar"><div class="bar-inner"><button class="brand" id="brand" aria-label="이야기섬 작업실"><img src="/gallery-mark.svg" alt="">이야기섬</button><nav aria-label="화면"><button id="studioNav" aria-current="page">작업실</button><button id="galleryNav">갤러리</button></nav><button class="new-btn" id="new"><svg><use href="#add"/></svg>새 캔버스</button><button id="flowToggle" class="menu-button" aria-label="에이전트 실행 메뉴" aria-controls="flowPanel" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button></div></header>
+<aside id="flowPanel" class="flow-panel" hidden aria-labelledby="flowTitle">
+  <header><h2 id="flowTitle">에이전트 흐름 <small id="flowAgent"></small></h2><button id="flowClose" aria-label="실행 메뉴 닫기">×</button></header>
+  <svg id="flowNodes" class="role-map" viewBox="0 0 320 268" role="group" aria-label="에이전트 이름과 역할별 실행 순서"></svg>
+  <details class="flow-history"><summary>실행 기록</summary><p id="flowStatus" role="status">입력을 보내면 실행 기록이 나타나요.</p><ol id="flowLog"></ol></details>
+  <button id="logout">작업실 로그아웃</button>
+</aside>
+<main>
+  <section id="studio" aria-label="캔버스 작업실">
+    <form id="form" class="composer" aria-label="장면 입력">
+      <div id="attachment" class="attachment" hidden><img id="preview" alt="첨부한 이미지"><span id="filename"></span><button type="button" id="remove" aria-label="첨부 빼기"><svg><use href="#close"/></svg></button></div>
+      <div class="input-row">
+        <button type="button" id="attach" class="attach" aria-label="이미지 첨부" title="이미지 첨부"><svg><use href="#image"/></svg></button>
+        <input id="file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+        <textarea id="words" rows="1" maxlength="600" aria-label="장면에 담을 이야기" placeholder="어떤 풍경을 그릴까요? 글이나 그림을 넣어 주세요" enterkeyhint="send"></textarea>
+        <button id="send" type="submit" class="send" title="한 칸 채우기" aria-label="한 칸 채우기" disabled><svg><use href="#arrow-up"/></svg></button>
+      </div>
+    </form>
+    <div id="feedback" role="status" aria-live="polite"></div>
+    <section class="workspace" aria-labelledby="boardName">
+      <div class="tools"><div class="board-heading"><h1 id="boardName">캔버스 01</h1><span id="count" class="count">0 / 4</span></div>
+        <div class="tools-right"><div class="presets" role="group" aria-label="캔버스 크기">
+          <button type="button" data-size="2" aria-pressed="true"><svg><use href="#two"/></svg>2×2</button><button type="button" data-size="3" aria-pressed="false"><svg><use href="#three"/></svg>3×3</button>
+        </div><button class="export" id="export" aria-label="캔버스 PNG 저장" title="캔버스 PNG 저장" disabled><svg><use href="#save"/></svg></button></div>
+      </div>
+      <p class="studio-note">첫 칸을 그리면 갤러리에 저장돼요. 다음 칸은 언제든 이어 그릴 수 있어요.</p><button id="shareOld" type="button" hidden>이 완성작 공유하기</button><div class="mat"><div class="paper"><div class="board" id="board" role="list" aria-label="캔버스 장면"></div></div></div>
+    </section>
+  </section>
+  <section id="gallery" hidden aria-label="공유 갤러리"><div class="gallery-heading"><h1>공유 갤러리</h1><span class="count" id="galleryCount"></span></div><p class="gallery-note">그리던 풍경을 선택하면 다음 빈칸이 열려요. 조원들과 함께 그림을 완성해 보세요.</p><p id="galleryStatus" role="status"></p><div id="sharedCollection" class="collection-grid"></div><h2 id="mineTitle" hidden>이 기기의 캔버스</h2><div id="collection" class="collection-grid"></div></section>
+</main>
+<dialog id="detail"><div class="detail-top"><strong id="detailTitle"></strong><button id="dismiss" aria-label="닫기"><svg><use href="#close"/></svg></button></div><img id="detailArt" alt=""><p id="detailWords"></p></dialog>
+</body></html>

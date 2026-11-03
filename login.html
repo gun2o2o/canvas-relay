@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>이야기섬 · 접속</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100svh; display: grid; place-items: center; background: #f8f7f2; font: 16px/1.5 system-ui, sans-serif; }
+    main { width: min(340px, calc(100% - 40px)); }
+    form { display: flex; gap: 8px; }
+    input, button { height: 48px; padding: 0 16px; font: inherit; border-radius: 9px; }
+    input { min-width: 0; flex: 1; color: #242923; background: white; border: 1px solid #a4ac9f; }
+    button { border: 0; background: #344b3e; color: white; cursor: pointer; }
+    :focus-visible { outline: 2px solid #52715e; outline-offset: 2px; }
+    input[aria-invalid="true"] { border: 2px solid #a4352b; outline-color: #a4352b; }
+    button:disabled { opacity: .6; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <main>
+    <form id="login" novalidate>
+      <input id="code" type="password" placeholder="코드" aria-label="코드" aria-describedby="error" autocomplete="current-password" required autofocus>
+      <button type="submit">접속</button>
+      <span id="error" class="sr-only" role="alert"></span>
+    </form>
+  </main>
+  <script>
+    const form = document.getElementById("login");
+    const code = document.getElementById("code");
+    const error = document.getElementById("error");
+    const button = form.querySelector("button");
+    function showError(message) {
+      code.setAttribute("aria-invalid", "true");
+      error.textContent = message;
+      code.focus();
+      code.select();
+    }
+    code.oninput = () => {
+      code.removeAttribute("aria-invalid");
+      error.textContent = "";
+    };
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (button.disabled) return;
+      if (!code.value) { showError("코드를 입력해 주세요."); return; }
+      button.disabled = true;
+      try {
+        const response = await fetch("/api/login", {
+          method: "POST", headers: {"Content-Type":"application/json"},
+          body: JSON.stringify({password:code.value})
+        });
+        if (response.ok) { location.reload(); return; }
+        const info = await response.json();
+        showError(info.detail || "접속하지 못했어요.");
+      } catch {
+        showError("작업실에 연결할 수 없어요.");
+      } finally {
+        button.disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>

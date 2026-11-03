@@ -1,0 +1,24 @@
+name: my-story-island
+services:
+  studio:
+    build: .
+    ports:
+      - "${STORY_BIND:-127.0.0.1}:${STORY_PORT:-8765}:8000"
+    volumes:
+      - gallery:/data
+    environment:
+      GALLERY_DB: /data/gallery.sqlite3
+      STUDIO_PASSWORD: ${STUDIO_PASSWORD:?Set STUDIO_PASSWORD in .env}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
+      TRANSCRIPTION_MODEL: ${TRANSCRIPTION_MODEL:-gpt-4o-mini-transcribe}
+      ILLUSTRATION_MODEL: ${ILLUSTRATION_MODEL:-gpt-image-1.5}
+      STORY_MODE: ${STORY_MODE:-auto}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  gallery:

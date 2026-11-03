@@ -1,0 +1,30 @@
+# Personal material, local settings and runtime data
+/docs/
+/data/
+/uploads/
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite3
+*.db
+*.db-*
+*.sqlite-*
+*.sqlite3-*
+*.pem
+*.key
+*.log
+
+# Local tools, caches and generated previews
+.DS_Store
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.vscode/
+.idea/
+.codex/
+/preview.jpg
+/studio-preview.png
+/static/atlas.svg
+/static/icons.svg
