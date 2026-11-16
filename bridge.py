@@ -136,7 +136,9 @@ def wait():
                 if job["kind"]=="paint":
                     record_stage(con,job["id"],"inspect")
         if job:
-            instruction = {"worker_protocol":"After reviewing the reference images, immediately before calling imagegen, run python bridge.py drawing <id> <token>. Then use reply-paint as usual."} if job["kind"]=="paint" else {}
+            instruction = {"worker_protocol":"Read payload.workflow and phase. For puzzle: use fixed style first; canvas (if present) is a contact sheet of ALL pieces, NOT a crop; NEVER call target; output opaque full image. Inspect all references, then run python bridge.py drawing <id> <token> immediately before imagegen; finish with reply-paint. For compose_plan: inspect image contact sheet and reply with JSON matching response_schema via reply."} if job["kind"]=="paint" else {}
+            if job["kind"] == "compose_plan":
+                instruction = {"worker_protocol": "Read the complete image contact sheet with bridge.py image ID TOKEN, inspect every numbered picture and original words, then reply with JSON matching payload.response_schema using bridge.py reply ID TOKEN. No image generation for this planning job."}
             print(json.dumps({**instruction,**dict(job), "payload":json.loads(job["payload"]), "token":token},ensure_ascii=False))
             return
         time.sleep(.75)
@@ -145,6 +147,7 @@ def wait():
 def claim_action(action, key, token, title=None):
     from canvas_art import Painting, encode, raster, target_png
     from workflow import Reading, Tale
+    from puzzle_studio import CompositionPlan
     def check(con):
         now = time.time()
         job = con.execute("SELECT kind FROM jobs WHERE id=? AND token=? AND result IS NULL AND lease>? AND expires>?",
@@ -183,8 +186,8 @@ def claim_action(action, key, token, title=None):
             sys.exit("그림이 너무 큼")
         image = encode(raster(raw, layer=bool(payload.get("overlay"))), "WEBP")
         result = Painting(title=title[:40], image="data:image/webp;base64," + base64.b64encode(image).decode()).model_dump_json()
-    elif action == "reply" and kind in ("read","story"):
-        result = {"read":Reading, "story":Tale}[kind].model_validate_json(sys.stdin.buffer.read(20000)).model_dump_json()
+    elif action == "reply" and kind in ("read","story","compose_plan"):
+        result = {"read":Reading, "story":Tale,"compose_plan":CompositionPlan}[kind].model_validate_json(sys.stdin.buffer.read(20000)).model_dump_json()
     else:
         sys.exit("잘못된 응답 형식")
     with db() as con:

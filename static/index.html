@@ -15,11 +15,11 @@
   <symbol id="two" viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="2"/><path d="M10 2v16M2 10h16"/></symbol>
   <symbol id="three" viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="2"/><path d="M7.4 2v16m5.2-16v16M2 7.4h16M2 12.6h16"/></symbol>
 </svg>
-<header class="bar"><div class="bar-inner"><button class="brand" id="brand" aria-label="이야기섬 작업실"><img src="/gallery-mark.svg" alt="">이야기섬</button><nav aria-label="화면"><button id="studioNav" aria-current="page">작업실</button><button id="galleryNav">갤러리</button></nav><button class="new-btn" id="new"><svg><use href="#add"/></svg>새 캔버스</button><button id="flowToggle" class="menu-button" aria-label="에이전트 실행 메뉴" aria-controls="flowPanel" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button></div></header>
+<header class="bar"><div class="bar-inner"><button class="brand" id="brand" aria-label="이야기섬 작업실"><img src="/gallery-mark.svg" alt="">이야기섬</button><nav aria-label="화면"><button id="studioNav" aria-current="page">작업실</button><button id="galleryNav">갤러리</button></nav><button class="new-btn" id="new"><svg><use href="#add"/></svg>새 바구니</button><button id="flowToggle" class="menu-button" aria-label="에이전트 실행 메뉴" aria-controls="flowPanel" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button></div></header>
 <aside id="flowPanel" class="flow-panel" hidden aria-labelledby="flowTitle">
   <header><h2 id="flowTitle">에이전트 흐름 <small id="flowAgent"></small></h2><button id="flowClose" aria-label="실행 메뉴 닫기">×</button></header>
-  <svg id="flowNodes" class="role-map" viewBox="0 0 320 268" role="group" aria-label="에이전트 이름과 역할별 실행 순서"></svg>
-  <details class="flow-history"><summary>실행 기록</summary><p id="flowStatus" role="status">입력을 보내면 실행 기록이 나타나요.</p><ol id="flowLog"></ol></details>
+  <p id="flowSummary" class="flow-summary"></p><div id="flowNodes" class="flow-nodes" aria-label="에이전트 이름과 역할별 실행 순서"></div><p id="flowStatus" role="status"></p>
+  <details class="flow-history"><summary>실행 기록</summary><ol id="flowLog"></ol></details>
   <button id="logout">작업실 로그아웃</button>
 </aside>
 <main>
@@ -30,20 +30,49 @@
         <button type="button" id="attach" class="attach" aria-label="이미지 첨부" title="이미지 첨부"><svg><use href="#image"/></svg></button>
         <input id="file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
         <textarea id="words" rows="1" maxlength="600" aria-label="장면에 담을 이야기" placeholder="어떤 풍경을 그릴까요? 글이나 그림을 넣어 주세요" enterkeyhint="send"></textarea>
-        <button id="send" type="submit" class="send" title="한 칸 채우기" aria-label="한 칸 채우기" disabled><svg><use href="#arrow-up"/></svg></button>
+        <button id="send" type="submit" class="send" title="조각 만들기" aria-label="조각 만들기" disabled><svg><use href="#arrow-up"/></svg></button>
       </div>
     </form>
     <div id="feedback" role="status" aria-live="polite"></div>
     <section class="workspace" aria-labelledby="boardName">
-      <div class="tools"><div class="board-heading"><h1 id="boardName">캔버스 01</h1><span id="count" class="count">0 / 4</span></div>
+      <div class="tools"><div class="board-heading"><h1 id="boardName">이야기 바구니</h1><span id="count" class="count">0 / 4</span></div>
         <div class="tools-right"><div class="presets" role="group" aria-label="캔버스 크기">
           <button type="button" data-size="2" aria-pressed="true"><svg><use href="#two"/></svg>2×2</button><button type="button" data-size="3" aria-pressed="false"><svg><use href="#three"/></svg>3×3</button>
         </div><button class="export" id="export" aria-label="캔버스 PNG 저장" title="캔버스 PNG 저장" disabled><svg><use href="#save"/></svg></button></div>
       </div>
-      <p class="studio-note">첫 칸을 그리면 갤러리에 저장돼요. 다음 칸은 언제든 이어 그릴 수 있어요.</p><button id="shareOld" type="button" hidden>이 완성작 공유하기</button><div class="mat"><div class="paper"><div class="board" id="board" role="list" aria-label="캔버스 장면"></div></div></div>
+      <p class="studio-note" id="basketHint">이야기 하나가 그림 조각 하나로. 모두 모으면 한 장의 풍경이 돼요.</p>
+      <div id="basketStage" class="basket-stage">
+        <div class="basket-scene">
+          <button id="basket" class="basket" aria-label="바구니 열기" aria-expanded="false">
+            <img class="basket-texture basket-back" src="/assets/round-woven-basket.png" alt="">
+            <span id="stack" class="piece-stack"></span>
+            <img class="basket-texture basket-front" src="/assets/round-woven-basket.png" alt="">
+          </button>
+          <div id="magic" class="magic" aria-hidden="true" hidden>
+            <div class="magic-halo"></div><div class="magic-ring ring-one"></div><div class="magic-ring ring-two"></div>
+            <div class="magic-wand"><span class="wand-shaft"></span><span class="wand-tip"></span></div>
+            <div class="magic-sparks"><i style="--i:0;--angle:0deg">✦</i><i style="--i:1;--angle:30deg">✦</i><i style="--i:2;--angle:60deg">✦</i><i style="--i:3;--angle:90deg">✦</i><i style="--i:4;--angle:120deg">✦</i><i style="--i:5;--angle:150deg">✦</i><i style="--i:6;--angle:180deg">✦</i><i style="--i:7;--angle:210deg">✦</i><i style="--i:8;--angle:240deg">✦</i><i style="--i:9;--angle:270deg">✦</i><i style="--i:10;--angle:300deg">✦</i><i style="--i:11;--angle:330deg">✦</i></div>
+          </div>
+        </div>
+        <p id="basketCaption">첫 이야기를 들려주세요</p>
+      </div>
+      <button id="retry" class="action" hidden>다시 시도</button>
+      <section id="revealStage" class="reveal-stage" hidden aria-label="완성 그림이 맞춰지는 중">
+        <p id="revealCaption" role="status">조각들이 하나의 그림이 되고 있어요</p>
+        <div id="revealCanvas" class="reveal-canvas"></div>
+        <button id="skipReveal" class="action">완성 그림 바로 보기</button>
+      </section>
+      <section id="finished" hidden aria-label="완성 그림과 퍼즐">
+        <div class="puzzle-toolbar"><button id="replayReveal" class="action">완성 장면 다시 보기</button><button id="play" class="action">퍼즐 맞추기</button><button id="peek" class="action" hidden>완성 그림 보기</button><button id="shuffle" class="action" hidden>다시 섞기</button><button id="showPieces" class="action">원래 조각 보기</button></div>
+        <img id="finalArt" class="final-art" alt="모든 이야기를 합쳐 그린 풍경">
+        <div id="puzzleGame" hidden><p id="puzzleStatus" role="status"></p><div id="puzzleBoard" class="puzzle-board" aria-label="퍼즐 놓을 자리"></div><div id="puzzleTray" class="puzzle-tray" aria-label="맞출 퍼즐 조각"></div></div>
+        <details id="compositionDetails"><summary>이야기들이 어디에 담겼을까요?</summary><ol id="placements"></ol></details>
+      </section>
+
     </section>
   </section>
-  <section id="gallery" hidden aria-label="공유 갤러리"><div class="gallery-heading"><h1>공유 갤러리</h1><span class="count" id="galleryCount"></span></div><p class="gallery-note">그리던 풍경을 선택하면 다음 빈칸이 열려요. 조원들과 함께 그림을 완성해 보세요.</p><p id="galleryStatus" role="status"></p><div id="sharedCollection" class="collection-grid"></div><h2 id="mineTitle" hidden>이 기기의 캔버스</h2><div id="collection" class="collection-grid"></div></section>
+  <section id="gallery" hidden aria-label="공유 갤러리"><div class="gallery-heading"><h1>공유 갤러리</h1><span class="count" id="galleryCount"></span></div><p class="gallery-note">바구니를 열어 이야기를 더하거나, 완성된 그림으로 퍼즐을 맞춰 보세요.</p><p id="galleryStatus" role="status"></p><div id="sharedCollection" class="collection-grid"></div><h2 id="mineTitle" hidden>이 기기의 캔버스</h2><div id="collection" class="collection-grid"></div></section>
 </main>
+<dialog id="pieceDialog"><div class="detail-top"><strong>모아둔 이야기 조각</strong><button id="closePieces" aria-label="조각 바구니 닫기">×</button></div><div id="spread" class="piece-spread"></div></dialog>
 <dialog id="detail"><div class="detail-top"><strong id="detailTitle"></strong><button id="dismiss" aria-label="닫기"><svg><use href="#close"/></svg></button></div><img id="detailArt" alt=""><p id="detailWords"></p></dialog>
 </body></html>

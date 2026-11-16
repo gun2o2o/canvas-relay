@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from threading import Lock
 
-from fastapi import Request, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Request, FastAPI, File, Form, HTTPException, UploadFile, BackgroundTasks
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field, field_validator
 import bridge
 import access
 import gallery_store
+import puzzle_studio
 import run_trace
 from canvas_art import make_tile, raster, NODE_INFO, GRAPH, STEPS, visible_steps, provider, encode
 from workflow import CHAT, FEELINGS, LIVE, Media, new_graph
@@ -51,6 +52,7 @@ def expire():
 @asynccontextmanager
 async def lifespan(_app):
     gallery_store.initialize()
+    puzzle_studio.initialize()
     if CHAT:
         bridge.initialize()
     async def clean():
@@ -69,12 +71,20 @@ app = FastAPI(title="My Story · 이야기섬", lifespan=lifespan)
 
 access.install(app)
 app.include_router(gallery_store.router)
+app.include_router(puzzle_studio.router)
 
 
 @app.get("/api/flow")
 def flow():
-    return {"provider":provider(), "steps":visible_steps(provider()), "labels":{**STEPS,"unavailable":"연결 확인"}, "nodes":{k:{"name":v[0],"detail":v[1]} for k,v in NODE_INFO.items()},
-            "edges":[[e.source,e.target] for e in GRAPH.get_graph().edges]}
+    return {"provider": provider(), "workflow": "puzzle",
+            "nodes": {"prepare": {"name": "Planner", "detail": "입력 준비"},
+                      "art": {"name": "Art", "detail": "독립 조각 생성"},
+                      "save_piece": {"name": "Keeper", "detail": "바구니 저장"},
+                      "plan": {"name": "Composer", "detail": "모든 조각을 보고 전체 구도 계획"},
+                      "final_art": {"name": "Patcher", "detail": "한 장의 풍경으로 다시 그리기"},
+                      "save_final": {"name": "Archivist", "detail": "완성작 저장"}},
+            "edges": [[e.source, e.target] for e in puzzle_studio.GRAPH.get_graph().edges]}
+
 
 
 @app.get("/api/runs/{run_id}")
@@ -302,6 +312,23 @@ def tile_inputs(words,picture,size,previous,canvas,work_id):
             raise HTTPException(422, "저장한 캔버스 이미지를 읽을 수 없어요.") from None
     image = as_image(picture) if picture else None
     return words, scenes, raw, image
+
+
+
+@app.post("/api/baskets/{key}/pieces", status_code=202)
+def add_piece(key: str, request: Request, background: BackgroundTasks,
+              words: str = Form("", max_length=600), picture: UploadFile | None = File(None),
+              expected: int = Form(..., ge=0, le=9),
+              request_id: str = Form(..., pattern=r"^[a-f0-9]{32}$")):
+    return puzzle_studio.begin(key,words.strip(),as_image(picture) if picture else None,
+                               expected,request_id,request.cookies.get(access.COOKIE),background)
+
+
+@app.post("/api/baskets/{key}/retry", status_code=202)
+def retry_puzzle(key: str, request: Request, background: BackgroundTasks,
+                 expected: int = Form(..., ge=0, le=9),
+                 request_id: str = Form(..., pattern=r"^[a-f0-9]{32}$")):
+    return puzzle_studio.begin(key,"",None,expected,request_id,request.cookies.get(access.COOKIE),background,retry=True)
 
 
 app.mount("/", StaticFiles(directory=Path(__file__).parent / "static", html=True), name="studio")

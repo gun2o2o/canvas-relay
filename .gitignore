@@ -28,3 +28,6 @@ __pycache__/
 /studio-preview.png
 /static/atlas.svg
 /static/icons.svg
+
+# Local demo recordings and encoding artifacts
+/output/
