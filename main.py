@@ -23,6 +23,8 @@ import bridge
 import access
 import gallery_store
 import puzzle_studio
+import journal_studio
+from datetime import date
 import run_trace
 from canvas_art import make_tile, raster, NODE_INFO, GRAPH, STEPS, visible_steps, provider, encode
 from workflow import CHAT, FEELINGS, LIVE, Media, new_graph
@@ -53,6 +55,7 @@ def expire():
 async def lifespan(_app):
     gallery_store.initialize()
     puzzle_studio.initialize()
+    journal_studio.initialize()
     if CHAT:
         bridge.initialize()
     async def clean():
@@ -72,10 +75,16 @@ app = FastAPI(title="My Story · 이야기섬", lifespan=lifespan)
 access.install(app)
 app.include_router(gallery_store.router)
 app.include_router(puzzle_studio.router)
+app.include_router(journal_studio.router)
 
 
 @app.get("/api/flow")
-def flow():
+def flow(workflow: str = 'puzzle'):
+    if workflow in ('journal','reflection'):
+        graph=journal_studio.GRAPH if workflow=='journal' else journal_studio.REFLECTION_GRAPH
+        return {"provider":provider(),"workflow":workflow,
+                "nodes":list(graph.get_graph().nodes),"edges":[[e.source,e.target] for e in graph.get_graph().edges],
+                "resume": {"question":"answer -> remember", "review":"confirm -> journal_art"} if workflow=='journal' else {}}
     return {"provider": provider(), "workflow": "puzzle",
             "nodes": {"prepare": {"name": "Planner", "detail": "입력 준비"},
                       "art": {"name": "Art", "detail": "독립 조각 생성"},
@@ -329,6 +338,14 @@ def retry_puzzle(key: str, request: Request, background: BackgroundTasks,
                  expected: int = Form(..., ge=0, le=9),
                  request_id: str = Form(..., pattern=r"^[a-f0-9]{32}$")):
     return puzzle_studio.begin(key,"",None,expected,request_id,request.cookies.get(access.COOKIE),background,retry=True)
+
+
+@app.post('/api/journal/books/{book}/entries', status_code=202)
+def diary_entry(book: str, request: Request, background: BackgroundTasks,
+                words: str = Form('', max_length=4000), picture: UploadFile | None = File(None),
+                day: date = Form(...), request_id: str = Form(..., pattern=r'^[a-f0-9]{32}$')):
+    return journal_studio.add_entry(book, words, as_image(picture) if picture else None,
+                                   day, request_id, request.cookies.get(access.COOKIE), background)
 
 
 app.mount("/", StaticFiles(directory=Path(__file__).parent / "static", html=True), name="studio")

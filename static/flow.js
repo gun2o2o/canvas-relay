@@ -2,7 +2,7 @@
 const Flow=(()=>{
   const el=id=>document.getElementById(id);
   // Names are UI roles. These six cards map to real LangGraph nodes, not six separate models.
-  const tasks=[
+  const puzzleTasks=[
     {key:'prepare',name:'Planner',role:'입력 준비',kind:'local',desc:'입력한 이야기와 고정 그림체를 생성 지시문으로 정리해요.',steps:[['prepare.prompt','이야기 + 그림체 지시문 구성']]},
     {key:'piece_art',name:'Art',role:'그림 조각 생성',kind:'image',desc:'이번 이야기만 담은 독립적인 그림 한 장을 만들어요.',steps:[['piece_art.generate','참조 이미지 전달 → 그림 생성 요청']]},
     {key:'piece_save',name:'Keeper',role:'조각 보관 · 분기',kind:'local',desc:'그림을 바구니에 저장하고 필요한 조각 수를 확인해요.',steps:[['piece_save.decode','이미지 읽기 · 저장 형식 변환'],['piece_save.persist','원문과 그림 저장 · 조각 수 확인']]},
@@ -10,9 +10,25 @@ const Flow=(()=>{
     {key:'final_art',name:'Patcher',role:'하나의 풍경 생성',kind:'image',desc:'배치 계획과 전체 그림을 참조해 한 장으로 다시 그려요.',steps:[['final_art.prompt','그림체 + 전체 구도 지시문 구성'],['final_art.generate','전체 조각을 참조해 최종 그림 생성']]},
     {key:'final_save',name:'Archivist',role:'완성작 저장',kind:'local',desc:'완성 그림을 갤러리에 저장하고 퍼즐 화면으로 전달해요.',steps:[['final_save.decode','완성 이미지 읽기 · 저장 형식 변환'],['final_save.publish','공유 갤러리에 완성작 등록'],['final_save.persist','바구니 완료 처리 · 결과 연결']]}
   ];
+  const journalTasks=[
+    {key:'remember',name:'Memory',role:'지난 이야기 불러오기',kind:'local',desc:'이 기록장의 이야기 묶음과 최근 기록을 읽어요.',steps:[['remember','기존 묶음 · 날짜 · 지난 장면 조회']]},
+    {key:'route',name:'Router',role:'이야기 연결 제안',kind:'vision',desc:'날짜가 아닌 사건·인물·활동의 관련성으로 묶음을 제안해요.',steps:[['route','일기 분석 · 기존 연결 또는 새 묶음 제안']]},
+    {key:'question',name:'Listener',role:'부족한 맥락 질문',kind:'local',desc:'답변하면 Memory → Router로 다시 연결해요. 질문을 건너뛸 수도 있어요.',steps:[['question','질문 저장 · 사용자 답변 기다리기']]},
+    {key:'review',name:'Reviewer',role:'사용자 확인',kind:'local',desc:'사용자가 묶음과 장면을 고친 뒤 확인해야 그림을 만들어요.',steps:[['review','제안 확인 · 수정 또는 질문 건너뛰기']]},
+    {key:'journal_art',name:'Art',role:'확인한 장면 그리기',kind:'image',desc:'이전 사건은 맥락으로만 사용해요. 긴 일기의 각 장면을 차례로 그려요.',steps:[['journal_art','확인한 장면 생성 · 다음 장면 반복'],['journal_art.store','완성 조각 저장 · 중단 후 이어가기']]},
+    {key:'journal_save',name:'Keeper',role:'이야기 기록 보관',kind:'local',desc:'조각 목표 개수 없이 보관해요. 다른 날 같은 묶음으로 이어 쓸 수 있어요.',steps:[['journal_save','기록 완료 · 다음 이야기 기다리기']]}
+  ];
+  const reflectionTasks=[
+    {key:'reflect_gather',name:'Memory',role:'기간 기록 모으기',kind:'local',desc:'선택 기간의 확인된 기록만 읽어요. 미완성 이야기 묶음도 포함해요.',steps:[['reflect_gather','기간 · 원문 · 출처 조각 확인']]},
+    {key:'reflect_events',name:'Story Artist',role:'사건별 그림 만들기',kind:'image',desc:'각 이야기 묶음의 기록을 하나의 그림으로 만들어요. 이미 만든 중간 그림은 재사용해요.',steps:[['reflect_events','이야기 묶음별 그림 생성 · 반복']]},
+    {key:'reflect_plan',name:'Composer',role:'전체 회고 배치',kind:'vision',desc:'모든 이야기 묶음의 상징과 클릭 위치를 계획하고 누락을 검사해요. 사건 하나만 마무리할 때는 서버에서 처리해요.',steps:[['reflect_plan','구도 · 안내 위치 계획 · 묶음 누락 검사']]},
+    {key:'reflect_art',name:'Patcher',role:'자유로운 회고 그림',kind:'image',desc:'사건별 그림들을 격자 없이 한 풍경으로 다시 그려요. 단일 사건은 앞서 만든 그림을 사용해요.',steps:[['reflect_art','통합 풍경 생성 또는 단일 사건 그림 사용']]},
+    {key:'reflect_save',name:'Archivist',role:'회고와 출처 저장',kind:'local',desc:'그림의 번호를 누르면 해당 이야기와 원문으로 돌아갈 수 있어요.',steps:[['reflect_save','완성 그림 · 출처 연결 저장']]}
+  ];
+  let tasks=puzzleTasks;
   const texts={running:'실행 중',done:'완료',error:'오류',waiting:'대기',unknown:'기록 없음'};
   let current=null,events=[],cards=[],mode='demo',previousActive='',historyMissing=false;
-  const labels=new Map(tasks.flatMap(t=>[[t.key,t.role],...t.steps]));
+  const labels=new Map([...puzzleTasks,...journalTasks,...reflectionTasks].flatMap(t=>[[t.key,t.role],...t.steps]));
   const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
   function callType(kind){if(kind==='local')return '서버 처리 · AI 호출 없음';if(mode==='demo')return '시연 모드 · AI 연결 없음';if(mode==='chat')return kind==='vision'?'Codex 작업 요청 · 구도 계획':'Codex 작업 요청 · 이미지 생성';return kind==='vision'?'LangChain → OpenAI · 시각 분석':'OpenAI Images API · 이미지 생성';}
   function build(){const map=el('flowNodes');map.replaceChildren();cards=[];tasks.forEach((t,i)=>{
@@ -24,26 +40,26 @@ const Flow=(()=>{
     cards.push({card,badge,kind,rows,branch});
   });}
   function latest(key){return events.filter(e=>e.node===key).at(-1);}
-  function render(){if(!cards.length)build();const stage=tasks.findIndex(t=>t.key===current?.stage),active=['drawing','composing'].includes(current?.status),count=current?.pieces?.length||0,total=(current?.size||3)**2;
+  function render(){if(!cards.length)build();const stage=tasks.findIndex(t=>t.key===current?.stage),active=['routing','drawing','composing'].includes(current?.status),count=current?.pieces?.length||0,total=(current?.size||3)**2;
     const activeKey=active?current.stage:'';
     tasks.forEach((t,i)=>{
       const c=cards[i],event=latest(t.key);let status=event?.status||(historyMissing?'unknown':'waiting');
       if(!event&&current?.run_id&&i===stage)status=current.status==='error'?'error':active?'running':'done';
-      c.card.className='agent-card '+status;c.badge.textContent=texts[status]||status;c.kind.textContent=callType(t.kind);
+      c.card.className='agent-card '+status;c.badge.textContent=texts[status]||status;c.kind.textContent=callType(current?.kind==='event'&&['reflect_plan','reflect_art'].includes(t.key)?'local':t.kind);
       if(activeKey&&activeKey!==previousActive)c.card.open=t.key===activeKey;
       for(const row of c.rows){const e=latest(row.key),state=e?.status||(historyMissing?'unknown':'waiting');row.row.className=state;row.dot.textContent={running:'●',done:'✓',error:'!',waiting:'○',unknown:'·'}[state];row.status.textContent=texts[state];
         if(e&&state==='done'){const start=events.find(v=>v.node===row.key&&v.status==='running');if(start)row.status.textContent=(e.at-start.at<.1?'0.1초 미만':(e.at-start.at).toFixed(1)+'초')+' · 완료';}}
-      if(c.branch)c.branch.textContent=count<total?`${count} / ${total} 조각 · 부족하면 다음 입력 ↺`:`${count} / ${total} 조각 · 모두 모이면 전체 구도 설계 ↓`;
+      if(c.branch)c.branch.textContent=current?.workflow==='journal'?'답변 → 다시 연결 ↺ · 건너뛰기 → 사용자 확인 ↓':current?.workflow==='reflection'?'각 묶음 그림 → 자유로운 한 장의 회고 ↓':count<total?`${count} / ${total} 조각 · 부족하면 다음 입력 ↺`:`${count} / ${total} 조각 · 모두 모이면 전체 구도 설계 ↓`;
     });previousActive=activeKey;
     el('flowAgent').textContent=mode==='chat'?'Codex 요청 모드':mode==='openai'?'OpenAI API 모드':'시연 모드';
-    el('flowSummary').textContent=`LangGraph · ${current?.size||3}×${current?.size||3} · ${count}/${total} 조각\n6개 작업 노드 · 생성 단계에서만 AI 호출`;
+    el('flowSummary').textContent=current?.workflow==='journal'?'LangGraph · 사건을 잇는 일기\n기억 → 분류 → 질문/확인 → 장면 생성':current?.workflow==='reflection'?'LangGraph · 사건별 그림에서 기간 회고로\n기간 수집 → 사건별 그림 → 전체 배치 → 통합':`LangGraph · ${current?.size||3}×${current?.size||3} · ${count}/${total} 조각\n6개 작업 노드 · 생성 단계에서만 AI 호출`;
     const sub=events.filter(e=>e.status==='running'&&e.node.includes('.')&&!events.some(v=>v.node===e.node&&v.at>=e.at&&v.status!=='running')).at(-1);
-    el('flowStatus').textContent=current?.error||(historyMissing?'이전 작업의 상세 기록은 남아 있지 않아요. 새 요청부터 실시간으로 표시해요.':active?(labels.get(sub?.node)||tasks[stage]?.role||'준비')+' 진행 중':current?.run_id?(count<total?'조각 저장 완료 · 다음 이야기를 기다려요.':'전체 그림 완성 · 퍼즐 화면으로 전달했어요.'):'이야기를 보내면 실행 중인 노드가 반짝여요.');
+    el('flowStatus').textContent=current?.error||(historyMissing?'이전 작업의 상세 기록은 남아 있지 않아요. 새 요청부터 실시간으로 표시해요.':active?(labels.get(sub?.node)||tasks[stage]?.role||'준비')+' 진행 중':current?.workflow==='journal'?(current.status==='question'?'답변하거나 질문을 건너뛰어 주세요.':current.status==='review'?'제안된 묶음과 내용을 확인해 주세요.':current.status==='done'?'이야기를 저장했어요. 원하는 날 다시 이어갈 수 있어요.':'일기를 보내면 실행 흐름이 나타나요.'):current?.workflow==='reflection'?'회고 그림을 저장했어요.':current?.run_id?(count<total?'조각 저장 완료 · 다음 이야기를 기다려요.':'전체 그림 완성 · 퍼즐 화면으로 전달했어요.'):'이야기를 보내면 실행 중인 노드가 반짝여요.');
     const log=el('flowLog');log.replaceChildren();for(const e of [...events].reverse().slice(0,24)){const li=make('li'),time=make('time','',new Date(e.at*1000).toLocaleTimeString('ko-KR',{hour12:false}));li.append(time,document.createTextNode((labels.get(e.node)||({enqueue:'요청 등록',claim:'작업 인수',inspect:'참조 확인',draw:'이미지 생성',deliver:'결과 수신'}[e.node])||e.node)+' · '+(texts[e.status]||e.status)));log.append(li);}
   }
   async function refresh(){if(!current?.run_id||historyMissing)return;const id=current.run_id;try{const r=await fetch('/api/runs/'+id);if(r.ok&&current?.run_id===id){events=(await r.json()).events;render();}else if(r.status===404&&current?.run_id===id){historyMissing=true;render();}}catch{}}
   function toggle(open){el('flowPanel').hidden=!open;el('flowToggle').setAttribute('aria-expanded',String(open));document.body.classList.toggle('flow-open',open);if(open){render();refresh();el('flowClose').focus();}else el('flowToggle').focus();}
   el('flowToggle').onclick=()=>toggle(el('flowPanel').hidden);el('flowClose').onclick=()=>toggle(false);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!el('flowPanel').hidden)toggle(false);});el('logout').onclick=async()=>{const r=await fetch('/api/logout',{method:'POST'});if(r.ok)location.reload();};
   fetch('/api/status').then(r=>r.json()).then(s=>{mode=s.mode;render();}).catch(()=>{});
-  return{update(b){if(current?.run_id!==b.run_id){events=[];previousActive='';historyMissing=false;}current=b;render();},refresh};
+  return{update(b){const next=b.workflow==='journal'?journalTasks:b.workflow==='reflection'?reflectionTasks:puzzleTasks;if(tasks!==next){tasks=next;cards=[];previousActive='';}if(current?.run_id!==b.run_id){events=[];previousActive='';historyMissing=false;}current=b;render();},refresh};
 })();

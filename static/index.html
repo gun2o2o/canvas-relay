@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#faf9f6"><title>이야기섬 · 캔버스 갤러리</title>
-<link rel="icon" href="/gallery-mark.svg"><link rel="stylesheet" href="/style.css"><script defer src="/flow.js"></script><script defer src="/app.js"></script>
+<link rel="icon" href="/gallery-mark.svg"><link rel="stylesheet" href="/style.css"><script defer src="/flow.js"></script><script defer src="/app.js"></script><link rel="stylesheet" href="/journal.css"><script defer src="/journal.js"></script>
 </head>
 <body>
 <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
@@ -15,7 +15,7 @@
   <symbol id="two" viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="2"/><path d="M10 2v16M2 10h16"/></symbol>
   <symbol id="three" viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="2"/><path d="M7.4 2v16m5.2-16v16M2 7.4h16M2 12.6h16"/></symbol>
 </svg>
-<header class="bar"><div class="bar-inner"><button class="brand" id="brand" aria-label="이야기섬 작업실"><img src="/gallery-mark.svg" alt="">이야기섬</button><nav aria-label="화면"><button id="studioNav" aria-current="page">작업실</button><button id="galleryNav">갤러리</button></nav><button class="new-btn" id="new"><svg><use href="#add"/></svg>새 바구니</button><button id="flowToggle" class="menu-button" aria-label="에이전트 실행 메뉴" aria-controls="flowPanel" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button></div></header>
+<header class="bar"><div class="bar-inner"><button class="brand" id="brand" aria-label="이야기섬 작업실"><img src="/gallery-mark.svg" alt="">이야기섬</button><nav aria-label="화면"><button id="journalNav">이야기</button><button id="studioNav" aria-current="page">퍼즐</button><button id="galleryNav">갤러리</button></nav><button class="new-btn" id="new"><svg><use href="#add"/></svg>새 바구니</button><button id="flowToggle" class="menu-button" aria-label="에이전트 실행 메뉴" aria-controls="flowPanel" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button></div></header>
 <aside id="flowPanel" class="flow-panel" hidden aria-labelledby="flowTitle">
   <header><h2 id="flowTitle">에이전트 흐름 <small id="flowAgent"></small></h2><button id="flowClose" aria-label="실행 메뉴 닫기">×</button></header>
   <p id="flowSummary" class="flow-summary"></p><div id="flowNodes" class="flow-nodes" aria-label="에이전트 이름과 역할별 실행 순서"></div><p id="flowStatus" role="status"></p>
@@ -23,6 +23,25 @@
   <button id="logout">작업실 로그아웃</button>
 </aside>
 <main>
+  <section id="journal" hidden aria-label="이야기 기록장">
+    <div class="journal-heading"><div><p class="eyebrow">날짜를 넘어 이어지는</p><h1 id="journalTitle">나의 이야기</h1></div><button id="newNotebook" class="action">새 기록장</button></div>
+    <p class="journal-intro">오늘의 이야기를 들려주세요. 함께한 사람, 나의 마음, 이어지는 일들을 차곡차곡 모아요.</p>
+    <form id="diaryForm" class="diary-form">
+      <label for="diaryDay">이야기가 있었던 날</label><input type="date" id="diaryDay" required>
+      <textarea id="diaryWords" maxlength="4000" rows="4" aria-label="나의 일기" placeholder="짧아도, 길어도 괜찮아요. 지난 이야기와 이어지지 않아도 괜찮아요."></textarea>
+      <div class="diary-actions"><label class="action file-label">그림 첨부<input id="diaryPicture" type="file" accept="image/png,image/jpeg,image/webp"></label><span id="diaryFileName"></span><button id="diaryRemove" type="button" hidden>첨부 빼기</button><button id="diarySend" class="primary">이야기 나누기</button></div>
+    </form>
+    <p id="journalMessage" role="status" aria-live="polite"></p>
+    <div id="journalJobs"></div><div id="journalReview"></div>
+    <div class="journal-section-title"><h2>이어지는 이야기</h2><span id="eventCount"></span></div>
+    <p class="journal-hint">묶음을 열어 지난 기록을 볼 수 있어요. 조각 수나 다음 날의 이야기를 억지로 채우지 않아도 돼요.</p>
+    <div id="journalEvents" class="journal-events"></div>
+    <section id="eventDetail" class="event-detail" hidden aria-label="이야기 묶음 상세"></section>
+    <section class="reflection-builder" aria-label="기간 돌아보기"><h2>한 장으로 돌아보기</h2><p>마무리하지 않은 이야기도 함께 담아요. 확인하고 그림을 저장한 기록을 기준으로 만들어요.</p>
+      <form id="reflectionForm"><label>시작일<input type="date" id="reflectFrom" required></label><label>마지막 날<input type="date" id="reflectTo" required></label><button id="reflectSend" class="primary">회고 그림 만들기</button></form>
+    </section><div id="journalReflections" class="journal-reflections"></div>
+    <div class="journal-section-title"><h2>기록한 일기</h2></div><div id="journalEntries"></div>
+  </section>
   <section id="studio" aria-label="캔버스 작업실">
     <form id="form" class="composer" aria-label="장면 입력">
       <div id="attachment" class="attachment" hidden><img id="preview" alt="첨부한 이미지"><span id="filename"></span><button type="button" id="remove" aria-label="첨부 빼기"><svg><use href="#close"/></svg></button></div>

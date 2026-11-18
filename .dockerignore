@@ -23,3 +23,7 @@
 
 !static/assets/
 !static/assets/round-woven-basket.png
+
+!journal_studio.py
+!static/journal.js
+!static/journal.css

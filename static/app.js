@@ -82,7 +82,7 @@ async function beginReveal(force=false){
 
 function draw(animate=false){
   const count=board.pieces.length;
-  $("count").textContent=`${count} / ${board.size**2}`;
+  $("count").textContent=board.sourceEvent?`${count}개의 기록`:`${count} / ${board.size**2}`;
   $("boardName").textContent=board.plan?.title||"이야기 바구니";
   $("basketStage").hidden=!!board.painting;$("finished").hidden=!board.painting||!!revealing;$("revealStage").hidden=!revealing;
   $("basketHint").textContent=board.painting?"모든 이야기가 한 장에 모였어요. 퍼즐로 다시 만나 보세요.":"이야기 하나가 그림 조각 하나로. 모두 모으면 한 장의 풍경이 돼요.";
@@ -91,7 +91,7 @@ function draw(animate=false){
   const casting=board.status==='composing';
   $("magic").hidden=!casting;$("basketStage").classList.toggle('casting',casting);
   syncBasket(animate);
-  if(board.painting){$("finalArt").src=board.painting;$("finalArt").hidden=playing;$("puzzleGame").hidden=!playing;$("play").hidden=playing;$("peek").hidden=$("shuffle").hidden=!playing;$("showPieces").hidden=!!board.legacy;
+  if(board.painting){$("finalArt").src=board.painting;$("finalArt").hidden=playing;$("puzzleGame").hidden=!playing;$("play").hidden=playing;$("peek").hidden=$("shuffle").hidden=!playing;$("showPieces").hidden=!!board.legacy&&!board.sourceEvent;
     $("placements").replaceChildren();for(const p of board.plan?.placements||[]){const li=document.createElement('li');li.textContent=`${p.motif} — ${p.placement}`;$("placements").append(li);}$("compositionDetails").hidden=!board.plan;
   }
   if(board.status==='error')message(board.error,true);
@@ -119,10 +119,12 @@ function shuffled(items){const a=[...items];for(let i=a.length-1;i>0;i--){const 
 function spread(){const wall=$("spread");wall.replaceChildren();for(const [i,p] of shuffled(board.pieces).entries()){const b=document.createElement('button');b.className='loose-piece';b.style.setProperty('--turn',`${(i%3-1)*6}deg`);b.append(looseSVG(p,(p.ordinal||board.pieces.indexOf(p)+1)-1));b.setAttribute('aria-label',p.words||p.title);const text=document.createElement('span');text.textContent=p.words||p.title;b.append(text);b.onclick=()=>showDetail(p.title,p.image,p.words);wall.append(b);}}
 function openPieces(){spread();$("pieceDialog").showModal();$("basket").setAttribute('aria-expanded','true');}
 function showDetail(title,image,words=''){ $("detailTitle").textContent=title;$("detailArt").src=image;$("detailArt").alt=title;$("detailWords").textContent=words;$("detail").showModal();}
-function showStudio(){screen='studio';$("studio").hidden=false;$("gallery").hidden=true;$("studioNav").setAttribute('aria-current','page');$("galleryNav").removeAttribute('aria-current');history.replaceState(null,'',location.pathname);draw();}
+function showStudio(){$('new').hidden=false;if($('journal'))$('journal').hidden=true;$('journalNav')?.removeAttribute('aria-current');screen='studio';$("studio").hidden=false;$("gallery").hidden=true;$("studioNav").setAttribute('aria-current','page');$("galleryNav").removeAttribute('aria-current');history.replaceState(null,'',location.pathname);draw();}
 async function openBasket(id){try{const next=await api('/api/baskets/'+id);cancelReveal();board=next;remember();playing=false;game=null;resetFile();message();showStudio();}catch(e){$("galleryStatus").textContent=e.message;}}
 let loadingGallery=false;
 async function gallery(){
+  $('new').hidden=false;
+  if($('journal'))$('journal').hidden=true;$('journalNav')?.removeAttribute('aria-current');
   cancelReveal();screen='gallery';$("studio").hidden=true;$("gallery").hidden=false;$("studioNav").removeAttribute('aria-current');$("galleryNav").setAttribute('aria-current','page');history.replaceState(null,'','#gallery');
   if(loadingGallery)return;loadingGallery=true;
   try{const [baskets,works]=await Promise.all([api('/api/baskets'),api('/api/gallery')]);const shared=new Set(baskets.map(b=>b.shared_id));const wall=$("sharedCollection");wall.replaceChildren();
@@ -161,12 +163,12 @@ function bind(){
   $("form").onsubmit=submit;$("retry").onclick=retry;$("words").oninput=()=>{resize();controls();};$("words").onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();if(!$("send").disabled)$("form").requestSubmit();}};
   $("attach").onclick=()=>$("file").click();$("file").onchange=()=>accept($("file").files);$("remove").onclick=()=>{resetFile();controls();};$("words").onpaste=e=>{if(e.clipboardData.files.length){e.preventDefault();accept(e.clipboardData.files);}};
   $("form").ondragover=e=>e.preventDefault();$("form").ondrop=e=>{e.preventDefault();accept(e.dataTransfer.files);};$("basket").onclick=$("showPieces").onclick=openPieces;$("closePieces").onclick=()=>$("pieceDialog").close();$("pieceDialog").onclose=()=>$("basket").setAttribute('aria-expanded','false');$("dismiss").onclick=()=>$("detail").close();
-  $("brand").onclick=$("studioNav").onclick=showStudio;$("galleryNav").onclick=gallery;$("new").onclick=()=>newBasket();for(const b of document.querySelectorAll('[data-size]'))b.onclick=()=>{if(+b.dataset.size!==board.size)newBasket(+b.dataset.size);};
+  $("brand").onclick=$("studioNav").onclick=showStudio;$("galleryNav").onclick=gallery;$("new").onclick=()=>newBasket();for(const b of document.querySelectorAll('[data-size]'))b.onclick=()=>{if(+b.dataset.size!==board.size){if(board.sourceEvent){cancelReveal();board.size=+b.dataset.size;playing=false;game=null;draw();}else newBasket(+b.dataset.size);}};
   $("skipReveal").onclick=()=>{revealSeen.add(board.id||board.painting);cancelReveal();draw();};
   $("replayReveal").onclick=()=>{if(reducedMotion()){message('동작 줄이기 설정에 따라 완성 그림을 바로 표시해요.');return;}beginReveal(true);};
   $("play").onclick=()=>startGame();$("shuffle").onclick=()=>startGame(true);$("peek").onclick=()=>showDetail(board.plan?.title||'완성 그림',board.painting);
   $("export").onclick=async()=>{try{const r=await fetch(board.painting);if(!r.ok)throw Error();const image=await createImageBitmap(await r.blob()),canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;canvas.getContext('2d').drawImage(image,0,0);image.close();const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='이야기-퍼즐.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);}catch{message('그림을 저장하지 못했어요.',true);}};
   setInterval(()=>{if(screen==='studio')refresh();},1200);setInterval(()=>{if(screen==='gallery'&&!document.hidden)gallery();},10000);
 }
-async function init(){bind();try{const id=localStorage.getItem(activeKey);if(id)board=await api('/api/baskets/'+encodeURIComponent(id));}catch{}draw();if(location.hash==='#gallery')gallery();}
+async function init(){bind();try{const id=localStorage.getItem(activeKey);if(id)board=await api('/api/baskets/'+encodeURIComponent(id));}catch{}draw();if(location.hash==='#gallery')gallery();else if(window.Journal)Journal.show();}
 init();

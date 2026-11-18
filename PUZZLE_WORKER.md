@@ -28,3 +28,21 @@ For `kind=compose_plan`:
 
 Use `bridge.py fail ID TOKEN` if the request cannot be completed. Continue waiting
 only while the user's worker-resume authorization remains active.
+
+
+## Event-based diary workflow (2026-11-17)
+
+- `diary_route`: read `payload.context` (current diary, date, confirmed answers,
+  existing event IDs/titles/recent records). Inspect an optional attached image
+  via `bridge.py image ID TOKEN`. Return `DiaryProposal` JSON with `reply`.
+  Quote exact source excerpts. Propose existing event IDs only when related;
+  otherwise use an empty ID and suggest a title. Ask one neutral optional question
+  when context is missing. Never infer feelings, motives or reconciliation.
+  The server pauses for user review; do not draw or auto-approve the proposal.
+- `reflection_plan`: inspect the numbered event-painting contact sheet from
+  `bridge.py image ID TOKEN`. Return one landmark per provided event ID, with
+  motif, placement and normalized x/y coordinates, using the supplied schema.
+  Do not omit unfinished event groups or invent closure.
+- Both planning jobs use `bridge.py reply ID TOKEN`, never `reply-paint`.
+- Image jobs still use the opaque `paint` protocol above. The prompt distinguishes
+  a confirmed diary scene, an event painting, and a period reflection landscape.
