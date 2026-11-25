@@ -155,3 +155,24 @@ dialog::backdrop{background:#23252b70}
 @keyframes agent-pulse{0%,100%{box-shadow:0 0 0 0 #ffc76b22}50%{box-shadow:0 0 18px 1px #ffc76b40}}
 @media(min-width:1150px){.flow-open main{margin-left:max(24px,calc((100vw - 1180px)/2));margin-right:400px;width:min(750px,calc(100vw - 440px))}}
 @media(prefers-reduced-motion:reduce){.agent-card.running{animation:none}}
+/* A scene contributes nine cropped pieces; the final artwork has an independent puzzle layout. */
+.fragment-stack{width:22%;filter:drop-shadow(0 3px 2px #3c231b55)}
+.fragment-stack svg,.loose-piece>svg{display:block;width:100%;height:100%;stroke:none;overflow:visible}
+.loose-piece>svg{height:auto;aspect-ratio:1;filter:drop-shadow(0 5px 4px #33261f30)}
+.piece-spread{grid-template-columns:repeat(6,minmax(0,1fr));gap:24px 14px}
+.loose-piece span{font-size:11px}.spread-more{grid-column:1/-1}
+.painting-frame,.reveal-canvas{width:min(100%,750px);border:12px ridge #9b704a;background:#fffdf6;box-shadow:0 0 0 1px #684b34,0 14px 32px #38271524;border-radius:2px}
+.painting-frame{position:relative;margin:24px auto;aspect-ratio:3/2}
+.painting-frame .final-art{width:100%;height:100%;object-fit:contain;margin:0;border:0;box-shadow:none}
+#finalMarkers{position:absolute;inset:0;pointer-events:none}#finalMarkers .landmark{pointer-events:auto}
+.reveal-canvas{box-sizing:content-box;width:min(calc(100% - 26px),724px)}
+.reveal-whole,.solved-whole{object-fit:contain;background:#fffdf6}
+#puzzleLayoutLabel{display:flex;align-items:center;gap:7px;font-size:12px}
+#puzzleLayout{font:inherit;padding:8px;background:#fff;border:1px solid var(--line);border-radius:8px}
+.puzzle-viewport{min-width:0;overflow-x:auto;padding:10px;overscroll-behavior-x:contain}
+.puzzle-board{width:100%;min-width:var(--min-board,252px);grid-template-rows:repeat(var(--rows,4),1fr);margin:4px auto;background:#fffdf6}
+.puzzle-slot{aspect-ratio:auto}.puzzle-tray{max-height:65vh;overflow-y:auto;align-content:start}.play-piece{min-height:44px}
+@media(min-width:701px){#puzzleGame{grid-template-columns:minmax(0,1fr) 230px}.puzzle-viewport{grid-column:1}.puzzle-tray{grid-column:2}.puzzle-board{width:100%}}
+@media(max-width:700px){.piece-spread{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 8px}.painting-frame,.reveal-canvas{border-width:8px}.puzzle-tray{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;max-height:360px;margin-top:15px}.puzzle-viewport{padding:9px}.puzzle-board{width:100%}.tools{flex-wrap:wrap}}
+
+.collection-grid .sample-art{aspect-ratio:3/2;object-fit:contain;background:#fffdf6}

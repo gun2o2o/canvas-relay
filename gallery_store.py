@@ -21,14 +21,17 @@ def initialize():
             created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
         if "scenes" not in {row[1] for row in con.execute("PRAGMA table_info(works)")}:
             con.execute("ALTER TABLE works ADD COLUMN scenes TEXT")
+        for name in ('cols','rows'):
+            if name not in {row[1] for row in con.execute('PRAGMA table_info(works)')}:
+                con.execute(f'ALTER TABLE works ADD COLUMN {name} INTEGER')
         con.execute("INSERT OR IGNORE INTO works(id,title,size,image,example) VALUES(?,?,?,?,1)",
                     ("sunset-lake","노을빛 호수",2,SAMPLE.read_bytes()))
 
 
-def publish(title, size, raw):
+def publish(title, size, raw, *, cols=None, rows=None):
     key = hashlib.sha256(raw).hexdigest()
     with closing(sqlite3.connect(DB, timeout=8)) as con, con:
-        con.execute("INSERT OR IGNORE INTO works(id,title,size,image) VALUES(?,?,?,?)",(key,title,size,raw))
+        con.execute("INSERT OR IGNORE INTO works(id,title,size,image,cols,rows) VALUES(?,?,?,?,?,?)",(key,title,size,raw,cols,rows))
     return key
 
 
@@ -76,7 +79,7 @@ def works():
     with closing(sqlite3.connect(DB)) as con:
         con.row_factory = sqlite3.Row
         return [dict(r) for r in con.execute(
-            "SELECT id,title,size,example,COALESCE(json_array_length(scenes),size*size) AS filled "
+            "SELECT id,title,size,example,COALESCE(cols,size) AS cols,COALESCE(rows,size) AS rows,COALESCE(json_array_length(scenes),size*size) AS filled "
             "FROM works ORDER BY created DESC,rowid DESC")]
 
 

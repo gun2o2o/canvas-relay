@@ -27,3 +27,6 @@
 !journal_studio.py
 !static/journal.js
 !static/journal.css
+!static/puzzle-geometry.js
+!static/minimal.css
+!motif_composer.py

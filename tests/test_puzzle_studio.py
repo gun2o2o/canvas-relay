@@ -137,6 +137,28 @@ class PuzzleTests(unittest.TestCase):
         finally:
             with bridge.db() as con:con.execute('DELETE FROM jobs WHERE id=?',(key,))
 
+    def test_worker_preserves_transparent_subjects_and_landscape_dimensions(self):
+        import io,json
+        from PIL import Image,ImageDraw
+        bridge.initialize()
+        for dimensions,transparent in [((700,900),True),((1536,1024),False)]:
+            key,token=secrets.token_hex(16),secrets.token_hex(16)
+            image=Image.new('RGBA',dimensions,(0,0,0,0) if transparent else 'blue')
+            ImageDraw.Draw(image).rectangle((100,100,300,300),fill='red')
+            output=io.BytesIO();image.save(output,'PNG')
+            with bridge.db() as con:
+                con.execute('INSERT INTO jobs(id,kind,payload,expires,token,lease) VALUES(?,?,?,?,?,?)',
+                    (key,'paint',json.dumps({'output_size':'1536x1024' if not transparent else '1024x1024','transparent_background':transparent}),time.time()+60,token,time.time()+60))
+            try:
+                reply=subprocess.run([sys.executable,'bridge.py','reply-paint',key,token,'test'],input=output.getvalue(),capture_output=True)
+                self.assertEqual(reply.returncode,0,reply.stderr)
+                with bridge.db() as con:saved=json.loads(con.execute('SELECT result FROM jobs WHERE id=?',(key,)).fetchone()[0])
+                decoded=Image.open(io.BytesIO(base64.b64decode(saved['image'].split(',',1)[1])))
+                self.assertEqual(decoded.size,dimensions)
+                if transparent:self.assertEqual(decoded.getpixel((0,0))[3],0)
+            finally:
+                with bridge.db() as con:con.execute('DELETE FROM jobs WHERE id=?',(key,))
+
     def test_authentication_and_limits(self):
         self.assertEqual(self.client.post('/api/baskets',json={'size':4}).status_code,422)
         key=self.basket()

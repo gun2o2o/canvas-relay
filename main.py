@@ -343,9 +343,9 @@ def retry_puzzle(key: str, request: Request, background: BackgroundTasks,
 @app.post('/api/journal/books/{book}/entries', status_code=202)
 def diary_entry(book: str, request: Request, background: BackgroundTasks,
                 words: str = Form('', max_length=4000), picture: UploadFile | None = File(None),
-                day: date = Form(...), request_id: str = Form(..., pattern=r'^[a-f0-9]{32}$')):
+                day: date = Form(...), auto_group: bool = Form(False), request_id: str = Form(..., pattern=r'^[a-f0-9]{32}$')):
     return journal_studio.add_entry(book, words, as_image(picture) if picture else None,
-                                   day, request_id, request.cookies.get(access.COOKIE), background)
+                                   day, request_id, request.cookies.get(access.COOKIE), background, auto_group)
 
 
 app.mount("/", StaticFiles(directory=Path(__file__).parent / "static", html=True), name="studio")

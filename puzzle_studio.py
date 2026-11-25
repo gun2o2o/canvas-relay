@@ -184,11 +184,15 @@ def data_url(raw):
     return 'data:image/png;base64,'+base64.b64encode(raw).decode()
 
 
-def generate(prompt, picture=None, sheet=None, phase='piece'):
+def generate(prompt, picture=None, sheet=None, phase='piece', *, landscape=False, transparent=False):
+    output_size='1536x1024' if landscape else '1024x1024'
+    shape='horizontal 3:2 landscape' if landscape else 'square'
+    surface='transparent RGBA subject group with no surrounding background' if transparent else 'opaque painting'
+    prompt+=f' Output a {shape} {surface}. No frame painted inside the image.'
     if CHAT:
-        payload={'prompt':prompt,'workflow':'puzzle','phase':phase,'overlay':False,'focused_edit':False,
+        payload={'prompt':prompt,'workflow':'puzzle','phase':phase,'overlay':False,'focused_edit':False,'output_size':output_size,'transparent_background':transparent,
                  'reference_order':['style','contact_sheet' if sheet else 'optional_subject'],
-                 'instruction':'Return a complete opaque square painting. canvas is a numbered contact sheet, NEVER an edit target. Do not use target or transparent overlays.'}
+                 'instruction':f'Return a {shape} {surface}. canvas is a reference sheet, NEVER an edit target. Follow transparent_background; do not use target or edit masks.'}
         art=bridge.ask('paint',payload,Painting,picture,sheet)
         return base64.b64decode(art.image.split(',',1)[1],validate=True), art.title[:60]
     if not LIVE:
@@ -200,7 +204,7 @@ def generate(prompt, picture=None, sheet=None, phase='piece'):
         sources.append(('subject.jpg',base64.b64decode(picture.split(',',1)[1]),'image/jpeg'))
     result=OpenAI(timeout=300,max_retries=0).images.edit(
         model=os.getenv('ILLUSTRATION_MODEL','gpt-image-1.5'),image=sources,prompt=prompt,
-        size='1024x1024',quality='medium',output_format='png',n=1,background='opaque')
+        size=output_size,quality='medium',output_format='png',n=1,background='transparent' if transparent else 'opaque')
     return base64.b64decode(result.data[0].b64_json,validate=True), ''
 
 
