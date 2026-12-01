@@ -2,8 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#faf9f6"><title>이야기섬 · 캔버스 갤러리</title>
-<link rel="icon" href="/gallery-mark.svg"><link rel="stylesheet" href="/style.css"><script defer src="/flow.js"></script><script defer src="/puzzle-geometry.js"></script><script defer src="/app.js"></script><link rel="stylesheet" href="/journal.css"><script defer src="/scene-arrival.js"></script><script defer src="/journal.js"></script><link rel="stylesheet" href="/minimal.css">
+<meta name="theme-color" content="#ffffff"><title>이야기섬 · 캔버스 갤러리</title>
+<link rel="icon" href="/gallery-mark.svg"><link rel="stylesheet" href="/style.css"><script defer src="/flow.js"></script><script defer src="/puzzle-geometry.js"></script><script defer src="/app.js"></script><link rel="stylesheet" href="/journal.css"><script defer src="/journal.js"></script><link rel="stylesheet" href="/minimal.css">
 </head>
 <body>
 <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
@@ -15,7 +15,7 @@
   <symbol id="two" viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="2"/><path d="M10 2v16M2 10h16"/></symbol>
   <symbol id="three" viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="2"/><path d="M7.4 2v16m5.2-16v16M2 7.4h16M2 12.6h16"/></symbol>
 </svg>
-<header class="bar"><div class="bar-inner"><button class="brand" id="brand" aria-label="이야기섬 작업실"><img src="/gallery-mark.svg" alt="">이야기섬</button><nav aria-label="화면"><button id="journalNav">이야기</button><button id="studioNav" hidden>퍼즐</button><button id="galleryNav">갤러리</button></nav><button class="new-btn" id="new"><svg><use href="#add"/></svg>새 바구니</button><button id="flowToggle" class="menu-button" aria-label="에이전트 실행 메뉴" aria-controls="flowPanel" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button></div></header>
+<header class="bar"><div class="bar-inner"><button class="brand" id="brand" aria-label="이야기섬 작업실"><img src="/gallery-mark.svg" alt="">이야기섬</button><nav aria-label="화면"><button id="journalNav">대화</button><button id="studioNav" hidden>퍼즐</button><button id="galleryNav">갤러리</button></nav><button class="new-btn" id="new"><svg><use href="#add"/></svg>새 바구니</button><button id="flowToggle" class="menu-button" aria-label="에이전트 실행 메뉴" aria-controls="flowPanel" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button></div></header>
 <aside id="flowPanel" class="flow-panel" hidden aria-labelledby="flowTitle">
   <header><h2 id="flowTitle">에이전트 흐름 <small id="flowAgent"></small></h2><button id="flowClose" aria-label="실행 메뉴 닫기">×</button></header>
   <p id="flowSummary" class="flow-summary"></p><div id="flowNodes" class="flow-nodes" aria-label="에이전트 이름과 역할별 실행 순서"></div><p id="flowStatus" role="status"></p>
@@ -25,13 +25,33 @@
 </aside>
 <main>
   <section id="journal" hidden aria-label="이야기 기록장">
-    <div class="journal-heading"><h1 id="journalTitle">오늘의 이야기</h1></div>
-    <form id="diaryForm" class="diary-form">
-      <textarea id="diaryWords" maxlength="4000" rows="2" aria-label="나의 일기" placeholder="오늘 어떤 일이 있었나요?"></textarea>
-      <div class="diary-actions"><input type="date" id="diaryDay" aria-label="이야기가 있었던 날" required><label class="action file-label" title="그림 첨부"><span aria-hidden="true">＋</span> 그림<input id="diaryPicture" type="file" accept="image/png,image/jpeg,image/webp"></label><span id="diaryFileName"></span><button id="diaryRemove" type="button" hidden>첨부 빼기</button><button id="diarySend" class="primary" aria-label="이야기 나누기">담기 ↑</button></div>
-    </form>
+    <header class="chat-heading">
+      <h1 id="journalTitle">이야기 대화</h1>
+      <button type="button" class="archive-toggle" id="toggleLibrary" aria-controls="journalLibrary" aria-expanded="false">보관함</button>
+    </header>
     <p id="journalMessage" role="status" aria-live="polite"></p>
-    <div id="journalJobs"></div><div id="journalReview"></div>
+    <div id="chatPane">
+      <div id="chatScroll" role="region" aria-label="이야기 대화 내용" tabindex="0">
+        <div id="chatWelcome" hidden>
+          <img src="/examples/sunset-lake.webp" alt="" class="welcome-painting">
+          <h2>오늘은 어떤 일이 있었어?</h2>
+          <p>글이나 그림으로 들려줘. 같이 한 장면을 그려 보자.</p>
+        </div>
+        <div id="chatThread"></div>
+        <button id="chatCompose" class="text-action" type="button" hidden>이야기를 한 그림으로 모으기</button>
+      </div>
+      <form id="diaryForm" class="diary-form">
+        <div id="answerContext" hidden><span id="answerPrompt"></span><button id="cancelAnswer" type="button">새 이야기 쓰기</button></div>
+        <textarea id="diaryWords" maxlength="4000" rows="1" aria-label="메시지" placeholder="이야기를 들려줘…" enterkeyhint="send"></textarea>
+        <div class="diary-actions">
+          <label class="file-label"><input id="diaryPicture" type="file" accept="image/png,image/jpeg,image/webp"><svg aria-hidden="true"><use href="#image"/></svg>그림 첨부</label>
+          <span id="diaryFileName"></span><button id="diaryRemove" type="button" hidden>첨부 빼기</button>
+          <input type="date" id="diaryDay" aria-label="이야기가 있었던 날" required>
+          <button id="diarySend" class="primary" type="submit" aria-label="보내기" disabled><svg aria-hidden="true"><use href="#arrow-up"/></svg></button>
+        </div>
+      </form>
+    </div>
+    <section id="journalLibrary" hidden aria-label="이야기 보관함">
     <section id="journalBasketPanel" class="journal-basket-panel" aria-label="이야기 조각 바구니" hidden>
       <div class="basket-filter"><select id="basketEvent" aria-label="바구니의 이야기 묶음"></select></div>
       <div id="journalBasketMount"></div>
@@ -46,7 +66,8 @@
 
     <div id="journalEvents" class="journal-events"></div>
     <section id="eventDetail" class="event-detail" hidden aria-label="이야기 묶음 상세"></section>
-<div id="journalEntries"></div></details>
+</details>
+    </section>
   </section>
   <section id="studio" aria-label="캔버스 작업실">
     <form id="form" class="composer" aria-label="장면 입력">

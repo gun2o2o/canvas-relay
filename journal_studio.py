@@ -86,7 +86,7 @@ def entry_view(key):
     with db() as c:
         r=c.execute('SELECT * FROM diary_entries WHERE id=?',(key,)).fetchone()
     if not r: raise HTTPException(404,'기록을 찾을 수 없어요.')
-    return {k:r[k] for k in ('id','book','words','day','status','stage','error','run_id','revision','phase')} | {
+    return {k:r[k] for k in ('id','book','words','day','status','stage','error','run_id','revision','phase','created')} | {
         'proposal':json.loads(r['proposal']) if r['proposal'] else None,'answers':json.loads(r['answers']),
         'picture':f'/api/journal/entries/{key}/image' if r['picture'] else None,'workflow':'journal'}
 
@@ -96,7 +96,7 @@ def reflection_view(key):
         r=c.execute('SELECT * FROM diary_reflections WHERE id=?',(key,)).fetchone()
         layouts={v['event']:json.loads(v['layout']) for v in c.execute('SELECT event,layout FROM diary_reflection_sources WHERE reflection=? AND layout IS NOT NULL',(key,))}
     if not r: raise HTTPException(404)
-    return {k:r[k] for k in ('id','book','kind','event','first_day','last_day','size','status','stage','error','run_id')} | {
+    return {k:r[k] for k in ('id','book','kind','event','first_day','last_day','size','status','stage','error','run_id','created')} | {
         'cols':r['cols'] or r['size'],'rows':r['rows'] or r['size'],'event_layouts':layouts,
         'sources':json.loads(r['sources']),'plan':json.loads(r['plan']) if r['plan'] else None,
         'image':f'/api/journal/reflections/{key}/image' if r['image'] else None,'workflow':'reflection'}
@@ -124,9 +124,9 @@ def book_view(book:str):
           WHERE e.book=? GROUP BY e.id ORDER BY max(d.created) DESC,e.created DESC''',(book,))]
         entries=[r[0] for r in c.execute('SELECT id FROM diary_entries WHERE book=? ORDER BY created DESC,rowid DESC',(book,))]
         reflections=[r[0] for r in c.execute('SELECT id FROM diary_reflections WHERE book=? ORDER BY created DESC,rowid DESC',(book,))]
-        scenes=[{'id':r['id'],'event':r['event'],'title':r['title'],'words':r['scene'],'day':r['day'],
+        scenes=[{'id':r['id'],'entry':r['entry'],'event':r['event'],'title':r['title'],'words':r['scene'],'day':r['day'],
                  'image':f'/api/journal/segments/{r["id"]}/image','fragment_layout':json.loads(r['fragment_layout']) if r['fragment_layout'] else None} for r in c.execute('''
-          SELECT s.id,s.event,s.scene,s.fragment_layout,e.title,d.day FROM diary_segments s
+          SELECT s.id,s.entry,s.event,s.scene,s.fragment_layout,e.title,d.day FROM diary_segments s
           JOIN diary_events e ON e.id=s.event JOIN diary_entries d ON d.id=s.entry
           WHERE e.book=? AND s.image IS NOT NULL ORDER BY d.created,d.rowid,s.ordinal''',(book,))]
         for e in events:

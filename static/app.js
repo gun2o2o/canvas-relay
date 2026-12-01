@@ -24,22 +24,21 @@ const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const revealSeen=new Set();
 let revealing=null,revealEpoch=0,revealAnimations=[];
 function fragmentArt(piece){return puzzleSVG(piece.fragment,false,{cols:piece.fragmentCols,rows:piece.fragmentRows,painting:piece.image,transparent:true});}
-function renderFragmentStack(stack,pieces,animate=false){
+function renderFragmentStack(stack,pieces){
   const fragments=PuzzleGeometry.fragments(pieces),signature=fragments.map(p=>p.fragmentKey).join('|');
   if(stack.dataset.signature===signature)return fragments.length;
-  const previous=stack._seen||new Set();stack.dataset.signature=signature;stack.replaceChildren();let arriving=0;
+  stack.dataset.signature=signature;stack.replaceChildren();
   // The basket shows the uppermost pieces; every fragment remains available in the collection dialog.
   for(const [i,p] of fragments.slice(-72).entries()){
     const holder=document.createElement('span');holder.className='stack-piece fragment-stack';
     const angle=i*2.39996,radius=28+Math.sqrt((i*17)%67)*9;
     holder.style.left=(50+Math.cos(angle)*radius/450*100)+'%';holder.style.top=(52+Math.sin(angle)*radius*.65/450*100)+'%';
     holder.style.setProperty('--turn',((i*31)%60-30)+'deg');holder.style.setProperty('--layer',i);holder.append(fragmentArt(p));
-    if(animate&&!previous.has(p.fragmentKey)&&!reducedMotion()){holder.classList.add('falling');holder.style.animationDelay=Math.min(arriving++*75,1800)+'ms';}
     stack.append(holder);
   }
-  stack._seen=new Set(fragments.map(p=>p.fragmentKey));return fragments.length;
+  return fragments.length;
 }
-function syncBasket(animate){renderFragmentStack($('stack'),board.pieces,animate);}
+function syncBasket(){renderFragmentStack($('stack'),board.pieces);}
 function cancelReveal(){revealEpoch++;for(const a of revealAnimations)a.cancel();revealAnimations=[];revealing=null;$('revealStage').hidden=true;}
 async function beginReveal(force=false){
   if(!board.painting||revealing)return;
@@ -74,7 +73,7 @@ async function beginReveal(force=false){
   }catch(error){if(epoch!==revealEpoch)return;revealSeen.add(key);revealing=null;revealAnimations=[];draw();if(error.name!=='AbortError')message('완성 그림을 다시 불러오려면 새로고침해 주세요.',true);}
 }
 
-function draw(animate=false){
+function draw(){
   if(board.painting){board.cols=24;board.rows=16;}
   const count=board.pieces.length,g=PuzzleGeometry.layout(board);
   $('finalFrame').style.aspectRatio=`${g.cols} / ${g.rows}`;
@@ -86,7 +85,7 @@ function draw(animate=false){
   $("basket").disabled=count===0;$("basketStage").classList.toggle('busy',working());
   const casting=board.status==='composing';
   $("magic").hidden=!casting;$("basketStage").classList.toggle('casting',casting);
-  syncBasket(animate);
+  syncBasket();
   if(board.painting){$("finalArt").src=board.painting;$("finalArt").hidden=false;$("finalFrame").hidden=playing;$("puzzleGame").hidden=!playing;$("play").hidden=playing;$("peek").hidden=$("shuffle").hidden=!playing;$("showPieces").hidden=!!board.legacy&&!board.sourceEvent&&!board.sourcePeriod;
     $("placements").replaceChildren();for(const p of board.plan?.placements||[]){const li=document.createElement('li');li.textContent=`${p.motif} — ${p.placement}`;$("placements").append(li);}$("compositionDetails").hidden=!board.plan?.placements?.length;
   }
@@ -107,7 +106,7 @@ function draw(animate=false){
 }
 async function refresh(){
   if(polling||!board.id||board.legacy)return;polling=true;const key=board.id;
-  try{const next=await api('/api/baskets/'+key);if(board.id!==key)return;const changed=next.updated!==board.updated||next.status!==board.status;const added=next.pieces.length>board.pieces.length;board=next;if(changed){draw(added);if(added&&$("pieceDialog").open)spread();}await Flow.refresh();}
+  try{const next=await api('/api/baskets/'+key);if(board.id!==key)return;const changed=next.updated!==board.updated||next.status!==board.status;const added=next.pieces.length>board.pieces.length;board=next;if(changed){draw();if(added&&$("pieceDialog").open)spread();}await Flow.refresh();}
   catch(e){message(e.message,true);}finally{polling=false;}
 }
 async function newBasket(size=board.size){
