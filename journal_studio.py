@@ -63,6 +63,8 @@ def initialize():
         columns={r['name'] for r in c.execute('PRAGMA table_info(diary_reflections)')}
         for name in ('cols','rows'):
             if name not in columns:c.execute(f'ALTER TABLE diary_reflections ADD COLUMN {name} INTEGER')
+        if 'placements' not in columns:
+            c.execute('ALTER TABLE diary_reflections ADD COLUMN placements TEXT')
         for table,name in [('diary_segments','fragment_layout'),('diary_reflection_sources','layout')]:
             if name not in {r['name'] for r in c.execute(f'PRAGMA table_info({table})')}:
                 c.execute(f'ALTER TABLE {table} ADD COLUMN {name} TEXT')
@@ -98,7 +100,7 @@ def reflection_view(key):
     if not r: raise HTTPException(404)
     return {k:r[k] for k in ('id','book','kind','event','first_day','last_day','size','status','stage','error','run_id','created')} | {
         'cols':r['cols'] or r['size'],'rows':r['rows'] or r['size'],'event_layouts':layouts,
-        'sources':json.loads(r['sources']),'plan':json.loads(r['plan']) if r['plan'] else None,
+        'sources':json.loads(r['sources']),'placements':json.loads(r['placements']) if r['placements'] else None,'plan':json.loads(r['plan']) if r['plan'] else None,
         'image':f'/api/journal/reflections/{key}/image' if r['image'] else None,'workflow':'reflection'}
 
 
@@ -412,6 +414,12 @@ def retry_entry(key:str,request:Request,background:BackgroundTasks):
     background.add_task(run_entry,key,request.cookies.get(access.COOKIE));return entry_view(key)
 
 
+class ManualPlacement(BaseModel):
+    source_id: str
+    x: float = Field(ge=.1, le=.9)
+    y: float = Field(ge=.14, le=.86)
+
+
 class ReflectionInput(BaseModel):
     first_day:date
     last_day:date
@@ -420,6 +428,7 @@ class ReflectionInput(BaseModel):
     cols:int|None=Field(default=None,ge=2,le=24)
     rows:int|None=Field(default=None,ge=2,le=16)
     request_id:str=Field(pattern=r'^[a-f0-9]{32}$')
+    placements: list[ManualPlacement] | None = Field(default=None, min_length=1, max_length=30)
 
     @model_validator(mode='after')
     def puzzle_layout(self):
@@ -445,14 +454,25 @@ def new_reflection(book:str,body:ReflectionInput,request:Request,background:Back
               JOIN diary_entries d ON d.id=s.entry WHERE e.book=? AND d.day>=? AND d.day<=?
               AND (?='' OR e.id=?) ORDER BY e.created,d.day,d.created,s.ordinal''',
               (book,body.first_day.isoformat(),body.last_day.isoformat(),body.event_id,body.event_id)).fetchall()
+            if body.placements:
+                by_id = {row['segment']: row for row in rows}
+                ids = [item.source_id for item in body.placements]
+                if len(set(ids)) != len(ids) or any(key not in by_id for key in ids):
+                    raise HTTPException(422, '선택한 기간의 소재를 한 번씩만 배치해 주세요.')
+                rows = [by_id[key] for key in ids]
             if not rows:raise HTTPException(422,'이 기간에 확인하고 저장한 이야기가 없어요.')
             if any(not r['image'] or r['status']!='done' for r in rows):raise HTTPException(409,'이 기간에 그림을 완성하지 못한 기록이 있어요. 해당 기록을 먼저 다시 시도해 주세요.')
             groups={}
             for r in rows:
                 groups.setdefault(r['id'],{'event':r['id'],'title':r['title'],'segments':[]})['segments'].append(r['segment'])
             if len(groups)>30:raise HTTPException(422,'한 번에 30개 이야기까지 돌아볼 수 있어요. 기간을 나눠 주세요.')
-            c.execute('''INSERT INTO diary_reflections(id,book,kind,event,first_day,last_day,size,status,run_id,sources,cols,rows)
-              VALUES(?,?,?,?,?,?,?,'composing',?,?,?,?)''',(body.request_id,book,'event' if body.event_id else 'period',body.event_id or None,body.first_day.isoformat(),body.last_day.isoformat(),body.size,uid(),json.dumps(list(groups.values()),ensure_ascii=False),body.cols,body.rows))
+            kind = 'event' if body.event_id and not body.placements else 'period'
+            placements = json.dumps([item.model_dump() for item in body.placements]) if body.placements else None
+            c.execute('''INSERT INTO diary_reflections(id,book,kind,event,first_day,last_day,size,status,run_id,sources,cols,rows,placements)
+              VALUES(?,?,?,?,?,?,?,'composing',?,?,?,?,?)''',
+              (body.request_id, book, kind, body.event_id or None, body.first_day.isoformat(),
+               body.last_day.isoformat(), body.size, uid(), json.dumps(list(groups.values()), ensure_ascii=False),
+               body.cols, body.rows, placements))
             background.add_task(run_reflection,body.request_id,request.cookies.get(access.COOKIE))
     return reflection_view(body.request_id)
 
@@ -570,32 +590,65 @@ def reflect_plan(s):
     return {'plan':p.model_dump(),'sheet':sheet}
 
 
+def automatic_reflection_items(s):
+    r = s['record']
+    with db() as c:cached={v['event']:dict(v) for v in c.execute('SELECT * FROM diary_reflection_sources WHERE reflection=?',(s['key'],))}
+    setting=s['plan']['composition']
+    if r['kind']=='event' and cached[r['event']]['layout']:
+        setting=json.loads(cached[r['event']]['layout'])['plan']['setting']
+    # Apply the budget to individual sources, not event groups or puzzle pieces.
+    leaf_items=[];source_events={}
+    for landmark in s['plan']['landmarks']:
+        saved=cached[landmark['event_id']]
+        local=json.loads(saved['layout'])['groups'] if saved['layout'] else []
+        if r['kind']=='event':outer={'x':.5,'y':.5,'width':1.,'height':1.}
+        else:_,outer=mc.place(painting(saved['image']),landmark)
+        if not local:
+            leaf_items.append((landmark['event_id'],landmark['motif'],painting(saved['image']),outer))
+            source_events[landmark['event_id']]=landmark['event_id']
+        for inner in local:
+            if inner['id']=='background':continue
+            with db() as c:source=c.execute('SELECT image FROM diary_segments WHERE id=?',(inner['id'],)).fetchone()
+            b=inner['bounds']
+            box={'x':outer['x']+(b['x']-.5)*outer['width'],'y':outer['y']+(b['y']-.5)*outer['height'],
+                 'width':outer['width']*b['width'],'height':outer['height']*b['height']}
+            leaf_items.append((inner['id'],inner['label'],painting(source['image']),box))
+            source_events[inner['id']]=landmark['event_id']
+    leaf_items=mc.spacious_items(leaf_items)
+    return leaf_items, source_events, setting
+
+
+def reflect_manual(s):
+    record = s['record']
+    items = []
+    images = []
+    source_events = {}
+    with step('diary_reflections', s['key'], 'reflect_manual'):
+        with db() as c:
+            for box in record['placements']:
+                key = box['source_id']
+                source = c.execute('SELECT scene,image,event FROM diary_segments WHERE id=?', (key,)).fetchone()
+                items.append((key, source['scene'], painting(source['image']),
+                              {'x': box['x'], 'y': box['y'], 'width': .2, 'height': .28}))
+                images.append(source['image'])
+                source_events[key] = source['event']
+        plan = ReflectionPlan(
+            title='내가 배치한 이야기 그림',
+            composition='A coherent landscape matching the subjects and their lighting',
+            landmarks=[Landmark(event_id=v['event'], motif=v['title'], placement='직접 배치', x=.5, y=.5)
+                       for v in record['sources']],
+        )
+        sheet = contact_sheet(images)
+    return {'plan': plan.model_dump(), 'sheet': sheet, 'manual_items': items, 'source_events': source_events}
+
+
 def reflect_art(s):
     with step('diary_reflections',s['key'],'reflect_art'):
         r=s['record']
-        with db() as c:cached={v['event']:dict(v) for v in c.execute('SELECT * FROM diary_reflection_sources WHERE reflection=?',(s['key'],))}
-        setting=s['plan']['composition']
-        if r['kind']=='event' and cached[r['event']]['layout']:
-            setting=json.loads(cached[r['event']]['layout'])['plan']['setting']
-        # Apply the budget to individual sources, not event groups or puzzle pieces.
-        leaf_items=[];source_events={}
-        for landmark in s['plan']['landmarks']:
-            saved=cached[landmark['event_id']]
-            local=json.loads(saved['layout'])['groups'] if saved['layout'] else []
-            if r['kind']=='event':outer={'x':.5,'y':.5,'width':1.,'height':1.}
-            else:_,outer=mc.place(painting(saved['image']),landmark)
-            if not local:
-                leaf_items.append((landmark['event_id'],landmark['motif'],painting(saved['image']),outer))
-                source_events[landmark['event_id']]=landmark['event_id']
-            for inner in local:
-                if inner['id']=='background':continue
-                with db() as c:source=c.execute('SELECT image FROM diary_segments WHERE id=?',(inner['id'],)).fetchone()
-                b=inner['bounds']
-                box={'x':outer['x']+(b['x']-.5)*outer['width'],'y':outer['y']+(b['y']-.5)*outer['height'],
-                     'width':outer['width']*b['width'],'height':outer['height']*b['height']}
-                leaf_items.append((inner['id'],inner['label'],painting(source['image']),box))
-                source_events[inner['id']]=landmark['event_id']
-        leaf_items=mc.spacious_items(leaf_items)
+        if r['placements']:
+            leaf_items, source_events, setting = s['manual_items'], s['source_events'], s['plan']['composition']
+        else:
+            leaf_items, source_events, setting = automatic_reflection_items(s)
         prompt=('Paint ONLY a continuous supporting background for a horizontal 3:2 wide landscape. '
                 'At least 60% of the canvas should remain supporting scenery, with depth and breathing room. '
                 'The supplied small subject groups will be composited afterward: DO NOT redraw their people, '
@@ -606,7 +659,17 @@ def reflect_art(s):
         with run_trace.step('reflect_art.background'):
             raw,_=ps.generate(prompt,sheet=s['sheet'],phase='final',landscape=True)
         with run_trace.step('reflect_art.compose'):
-            result,groups=mc.compose(leaf_items,painting(raw))
+            background = painting(raw)
+            result,groups=mc.compose(leaf_items,background)
+            if r['placements']:
+                with db() as c:
+                    for source in r['sources']:
+                        event = source['event']
+                        event_items = [item for item in leaf_items if source_events[item[0]] == event]
+                        event_image, event_groups = mc.compose(event_items, background)
+                        c.execute('''INSERT OR REPLACE INTO diary_reflection_sources(reflection,event,image,layout)
+                                     VALUES(?,?,?,?)''',
+                                  (s['key'], event, encode(event_image, 'WEBP'), json.dumps({'groups': event_groups})))
             plan={**s['plan'],'assembly_groups':groups,'motif_count':len(leaf_items),
                   'target_motifs':mc.TARGET_MOTIFS,'subject_area_budget':mc.SUBJECT_AREA_BUDGET}
             for landmark in plan['landmarks']:
@@ -625,24 +688,37 @@ def reflect_save(s):
     return {}
 
 
-def reflection_graph():
-    funcs=[('reflect_gather',gather_sources),('reflect_events',event_paintings),('reflect_plan',reflect_plan),('reflect_art',reflect_art),('reflect_save',reflect_save)]
-    # A typed dictionary keeps outputs merged between nodes.
-    return funcs
+class ReflectionState(TypedDict, total=False):
+    key: str
+    record: dict
+    plan: dict
+    sheet: bytes
+    raw: bytes
+    manual_items: list
+    source_events: dict
 
 
-class ReflectionState(TypedDict,total=False):
-    key:str
-    record:dict
-    plan:dict
-    sheet:bytes
-    raw:bytes
+def route_reflection_layout(state: ReflectionState):
+    return 'reflect_manual' if state['record']['placements'] else 'reflect_events'
 
 
 def build_reflection_graph():
-    g=StateGraph(ReflectionState);last=START
-    for name,fn in reflection_graph():g.add_node(name,fn);g.add_edge(last,name);last=name
-    g.add_edge(last,END);return g.compile()
+    graph = StateGraph(ReflectionState)
+    graph.add_node('reflect_gather', gather_sources)
+    graph.add_node('reflect_manual', reflect_manual)
+    graph.add_node('reflect_events', event_paintings)
+    graph.add_node('reflect_plan', reflect_plan)
+    graph.add_node('reflect_art', reflect_art)
+    graph.add_node('reflect_save', reflect_save)
+
+    graph.add_edge(START, 'reflect_gather')
+    graph.add_conditional_edges('reflect_gather', route_reflection_layout, ['reflect_manual', 'reflect_events'])
+    graph.add_edge('reflect_manual', 'reflect_art')
+    graph.add_edge('reflect_events', 'reflect_plan')
+    graph.add_edge('reflect_plan', 'reflect_art')
+    graph.add_edge('reflect_art', 'reflect_save')
+    graph.add_edge('reflect_save', END)
+    return graph.compile()
 
 
 REFLECTION_GRAPH=build_reflection_graph()

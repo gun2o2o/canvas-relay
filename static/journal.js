@@ -32,7 +32,7 @@ window.Journal=(()=>{
   }
   function render(){
     if(!data)return;const locked=busy||running();$('reflectSend').disabled=!!locked;
-    $('newNotebook').disabled=!!locked;$('composeNow').disabled=!!locked||!data.scenes?.length||data.events.some(e=>e.illustrated!==e.count);$('eventCount').textContent=data.events.length+'개 묶음';
+    $('newNotebook').disabled=!!locked;$('composeNow').disabled=!!locked||!data.scenes?.length;$('eventCount').textContent=data.events.length+'개 묶음';
     const active=[...data.entries,...data.reflections].find(x=>['routing','drawing','composing'].includes(x.status));
     if(active){lastJob=active.id;traceId=active.id;}else if(lastJob){const done=[...data.entries,...data.reflections].find(x=>x.id===lastJob);if(done?.status==='error')note(done.error,true);if(done?.image&&done.workflow==='reflection'&&screen==='journal')completedPreview=done;lastJob=null;}
     if(screen==='journal')trace(active||[...data.entries,...data.reflections].find(x=>x.id===traceId)||data.entries.find(x=>x.status==='question'||x.status==='review')||data.reflections[0]||data.entries[0]||{workflow:'journal'});
@@ -203,7 +203,7 @@ window.Journal=(()=>{
       const controls=make('div','event-actions');const layout=()=>({cols:24,rows:16});
       d.play=btn(sourceReflection?'이때의 그림과 퍼즐 보기':'그림과 퍼즐 보기',()=>{if(d.ready)playEvent({...d.ready,...layout()},d.event);});controls.append(d.play);
       if(sourceReflection)controls.append(btn('이 묶음의 모든 기록 보기',()=>openEvent(id)));
-      d.finish=btn('지금까지의 이야기로 그림 만들기',()=>action(()=>createReflection({event_id:id,...layout(),first_day:d.event.records[0].day,last_day:d.event.records.at(-1).day})));
+      d.finish=btn('지금까지의 이야기로 그림 만들기',()=>openReflectionLayout({event_id:id,...layout(),first_day:d.event.records[0].day,last_day:d.event.records.at(-1).day}));
       if(!sourceReflection)controls.append(d.finish,btn('이 이야기 이어 쓰기',()=>{showLibrary(false);setReply(null);$('diaryWords').placeholder=`${event.title}에서 새롭게 있었던 일을 들려주세요. 이어진 일이 없어도 괜찮아요.`;$('diaryForm').scrollIntoView({block:'center'});$('diaryWords').focus();}));
       d.records=make('div');box.append(controls,d.records);updateEventRecords(d);syncEventDetail();box.scrollIntoView({block:'start'});
     }catch(e){if(selectedEvent===d){selectedEvent=null;$('eventDetail').hidden=true;note(e.message,true);}}
@@ -241,7 +241,7 @@ window.Journal=(()=>{
   }
   function viewReflection(ref){
     cancelReveal();const ids=new Set(ref.sources.flatMap(s=>s.segments));
-    board={id:'journal-'+ref.id,size:ref.size,cols:24,rows:16,pieces:(data.scenes||[]).filter(p=>ids.has(p.id)),painting:ref.image,plan:ref.plan,legacy:true,sourcePeriod:true,status:'ready',workflow:'reflection',kind:'period',run_id:ref.run_id,landmarks:ref.plan.landmarks,reflection:ref};
+    board={id:'journal-'+ref.id,size:ref.size,cols:24,rows:16,pieces:(data.scenes||[]).filter(p=>ids.has(p.id)),painting:ref.image,plan:ref.plan,legacy:true,sourcePeriod:true,status:'ready',workflow:'reflection',kind:'period',placements:ref.placements,run_id:ref.run_id,landmarks:ref.plan.landmarks,reflection:ref};
     playing=false;game=null;resetFile();message();showStudio();
   }
   async function showSource(ref,event){await show();await openEvent(event,ref);}
@@ -263,10 +263,91 @@ window.Journal=(()=>{
       (i===0?wall:older).append(section);
     });if(data.reflections.length>1)wall.append(older);
   }
-  function compose(event){return action(async()=>{
+  function openReflectionLayout(fields){
+    if(busy||running())return;
+    if(fields.first_day>fields.last_day){note('시작 날짜는 끝 날짜보다 앞이어야 해요.',true);return;}
+    const finished=new Set(data.entries.filter(entry=>entry.status==='done').map(entry=>entry.id));
+    const scenes=data.scenes.filter(s=>finished.has(s.entry)&&(!fields.event_id||s.event===fields.event_id)
+      && s.day>=fields.first_day && s.day<=fields.last_day);
+    if(!scenes.length){note('이 기간에 배치할 이야기 그림이 없어요.',true);return;}
+    const dialog=$('reflectionLayout'),canvas=$('reflectionCanvas'),materials=$('reflectionMaterials');
+    const finish=$('finishReflectionLayout'),auto=$('autoReflection'),error=$('reflectionLayoutError');
+    const placements=new Map();
+    canvas.replaceChildren();materials.replaceChildren();error.textContent='';
+    finish.disabled=true;auto.disabled=false;
+
+    for(const scene of scenes){
+      const label=scene.words||scene.title;
+      const piece=btn('',toggle,'reflection-material');
+      const thumb=make('img');thumb.src=scene.image;thumb.alt='';
+      piece.append(thumb,make('span','',label));
+      piece.setAttribute('aria-pressed','false');
+      materials.append(piece);
+
+      function toggle(){
+        const previous=placements.get(scene.id);
+        if(previous){
+          previous.node.remove();placements.delete(scene.id);
+        }else{
+          if(placements.size>=30){error.textContent='한 그림에 소재를 최대 30개까지 놓을 수 있어요.';return;}
+          const node=make('button','reflection-placement');node.type='button';
+          const img=make('img');img.src=scene.image;img.alt='';
+          node.append(img);node.setAttribute('aria-label',label+' 위치');
+          const item={source_id:scene.id,node,x:.5,y:.5};
+          placements.set(scene.id,item);canvas.append(node);
+          const i=placements.size-1;
+          move(.2+(i%4)*.2,.2+(Math.floor(i/4)%4)*.2);
+
+          function move(x,y){
+            const snap=(n,min,max)=>Math.max(min,Math.min(max,Math.round(n*20)/20));
+            item.x=snap(x,.1,.9);item.y=snap(y,.14,.86);
+            node.style.left=item.x*100+'%';node.style.top=item.y*100+'%';
+          }
+
+          let drag;
+          node.onpointerdown=e=>{
+            if(e.button!==0||drag)return;
+            drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:item.x,top:item.y};
+            node.setPointerCapture(e.pointerId);
+          };
+          node.onpointermove=e=>{
+            if(drag?.id!==e.pointerId)return;
+            const rect=canvas.getBoundingClientRect();
+            move(drag.left+(e.clientX-drag.x)/rect.width,drag.top+(e.clientY-drag.y)/rect.height);
+          };
+          node.onlostpointercapture=()=>{drag=null;};
+          node.onkeydown=e=>{
+            const delta={ArrowLeft:[-.05,0],ArrowRight:[.05,0],ArrowUp:[0,-.05],ArrowDown:[0,.05]}[e.key];
+            if(!delta)return;
+            e.preventDefault();move(item.x+delta[0],item.y+delta[1]);
+          };
+        }
+        piece.setAttribute('aria-pressed',String(!previous));
+        finish.disabled=!placements.size;
+        error.textContent='';
+      }
+    }
+    function submitLayout(placementsToSave){
+      if(busy||running())return;
+      const chosen=placementsToSave?{placements:placementsToSave}:{};
+      return action(async()=>{
+        finish.disabled=auto.disabled=true;error.textContent='';
+        try{await createReflection({...fields,...chosen});dialog.close();}
+        catch(e){error.textContent=e.message;}
+        finally{finish.disabled=!placements.size;auto.disabled=false;}
+      });
+    }
+    finish.onclick=()=>submitLayout([...placements.values()].map(({source_id,x,y})=>({source_id,x,y})));
+    auto.onclick=()=>submitLayout();
+    dialog.showModal();
+  }
+
+  $('closeReflectionLayout').onclick=()=>$('reflectionLayout').close();
+  function compose(event){
     const scenes=(data.scenes||[]).filter(s=>!event||s.event===event);if(!scenes.length)return;
-    const days=scenes.map(s=>s.day).sort();await createReflection({...(event?{event_id:event}:{}),first_day:days[0],last_day:days.at(-1)});
-  });}
+    const days=scenes.map(s=>s.day).sort();
+    openReflectionLayout({...(event?{event_id:event}:{}),first_day:days[0],last_day:days.at(-1)});
+  }
   $('composeNow').onclick=()=>compose($('basketEvent').value);
   $('chatCompose').onclick=()=>compose('');
   function showLibrary(open){
@@ -288,7 +369,7 @@ window.Journal=(()=>{
     function setPeriod(){const now=new Date(),month=$('reflectPeriod').value==='quarter'?Math.floor(now.getMonth()/3)*3:now.getMonth();if($('reflectPeriod').value==='custom')return;$('reflectFrom').value=`${now.getFullYear()}-${String(month+1).padStart(2,'0')}-01`;$('reflectTo').value=today();}
   $('diaryDay').value=today();setPeriod();$('reflectPeriod').onchange=setPeriod;
   for(const id of ['reflectFrom','reflectTo'])$(id).onchange=()=>{$('reflectPeriod').value='custom';};
-  $('reflectionForm').onsubmit=e=>{e.preventDefault();action(()=>createReflection({first_day:$('reflectFrom').value,last_day:$('reflectTo').value}));};
+  $('reflectionForm').onsubmit=e=>{e.preventDefault();openReflectionLayout({first_day:$('reflectFrom').value,last_day:$('reflectTo').value});};
   setInterval(()=>{if(screen==='journal'&&running()&&!document.hidden)refresh();},1500);
   if(location.hash!=='#gallery')show();
   return{show,showSource};

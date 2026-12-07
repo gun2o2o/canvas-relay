@@ -51,6 +51,46 @@ class JournalTests(unittest.TestCase):
             r=self.client.post(f'/api/journal/books/{self.book}/reflections',json=body);r.raise_for_status()
         return js.reflection_view(r.json()['id'])
 
+    def test_manual_reflection_uses_only_selected_sources_and_keeps_positions(self):
+        for words in ('종이배를 띄웠어요.', '새를 그렸어요.', '물을 마셨어요.'):
+            self.confirm(self.add(words))
+        first, second, omitted = self.snapshot()['scenes']
+        placements = [
+            {'source_id': first['id'], 'x': .75, 'y': .3},
+            {'source_id': second['id'], 'x': .25, 'y': .7},
+        ]
+        with patch.object(js, 'infer_motif_layout') as auto_layout, patch.object(ps, 'generate', return_value=(self.raw, '회고')) as generate:
+            response = self.client.post(f'/api/journal/books/{self.book}/reflections', json={
+                'first_day': '2026-11-01', 'last_day': '2026-11-30',
+                'request_id': secrets.token_hex(16), 'placements': placements,
+            })
+            response.raise_for_status()
+            result = js.reflection_view(response.json()['id'])
+            auto_layout.assert_not_called()
+            generate.assert_called_once()
+            prompt = generate.call_args.args[0]
+            self.assertIn(first['id'], prompt)
+            self.assertNotIn(omitted['id'], prompt)
+        self.assertEqual(result['status'], 'ready')
+        self.assertEqual(result['placements'], placements)
+        self.assertEqual([segment for source in result['sources'] for segment in source['segments']],
+                         [first['id'], second['id']])
+        groups = result['plan']['assembly_groups']
+        self.assertEqual([group['id'] for group in groups], [first['id'], second['id'], 'background'])
+        for group, position in zip(groups, placements):
+            for axis in ('x', 'y'):
+                self.assertAlmostEqual(group['bounds'][axis], position[axis], places=3)
+
+        single = self.reflection(placements=placements[:1])
+        self.assertEqual(single['status'], 'ready')
+        self.assertEqual(single['plan']['motif_count'], 1)
+        bad = self.client.post(f'/api/journal/books/{self.book}/reflections', json={
+            'first_day': '2026-11-01', 'last_day': '2026-11-30',
+            'request_id': secrets.token_hex(16),
+            'placements': [placements[0], placements[0]],
+        })
+        self.assertEqual(bad.status_code, 422)
+
     def test_web_auto_group_draws_without_review_and_resumes_after_question(self):
         words='연못에 배 띄웠어!'
         route='/api/journal/books/'+self.book+'/entries'

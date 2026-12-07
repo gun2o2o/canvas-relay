@@ -119,6 +119,14 @@
   </section>
   <section id="gallery" hidden aria-label="공유 갤러리"><div class="gallery-heading"><h1>공유 갤러리</h1><span class="count" id="galleryCount"></span></div><p class="gallery-note">바구니를 열어 이야기를 더하거나, 완성된 그림으로 퍼즐을 맞춰 보세요.</p><p id="galleryStatus" role="status"></p><div id="sharedCollection" class="collection-grid"></div><h2 id="mineTitle" hidden>이 기기의 캔버스</h2><div id="collection" class="collection-grid"></div></section>
 </main>
+<dialog id="reflectionLayout" aria-labelledby="reflectionLayoutTitle">
+  <div class="detail-top"><strong id="reflectionLayoutTitle">이야기 그림 배치</strong><button id="closeReflectionLayout" type="button" aria-label="배치 닫기">×</button></div>
+  <p>소재를 골라 캔버스에 놓아 보세요. 끌거나 방향키로 옮길 수 있어요.</p>
+  <div id="reflectionMaterials" class="reflection-materials" aria-label="그림 소재"></div>
+  <div id="reflectionCanvas" class="reflection-canvas" role="group" aria-label="소재 배치 캔버스"></div>
+  <p id="reflectionLayoutError" class="bad" role="status"></p>
+  <div class="reflection-layout-actions"><button id="autoReflection" type="button">자동 배치로 완성</button><button id="finishReflectionLayout" type="button" class="primary" disabled>이 배치로 완성</button></div>
+</dialog>
 <dialog id="pieceDialog"><div class="detail-top"><strong>모아둔 이야기 조각</strong><button id="closePieces" aria-label="조각 바구니 닫기">×</button></div><div id="spread" class="piece-spread"></div></dialog>
 <dialog id="detail"><div class="detail-top"><strong id="detailTitle"></strong><button id="dismiss" aria-label="닫기"><svg><use href="#close"/></svg></button></div><img id="detailArt" alt=""><p id="detailWords"></p></dialog>
 </body></html>
