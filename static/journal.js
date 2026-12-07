@@ -14,7 +14,7 @@ window.Journal=(()=>{
   function saveBook(b){book=b.id;localStorage.setItem(key,book);const all=storedBooks().filter(x=>x.id!==book);all.unshift({id:book,title:b.title});localStorage.setItem(listKey,JSON.stringify(all));bookSelect();}
   function bookSelect(){let select=$('notebookSelect');if(!select){select=make('select');select.id='notebookSelect';select.setAttribute('aria-label','기록장 선택');$('newNotebook').before(select);select.onchange=async()=>{book=select.value;localStorage.setItem(key,book);selectedEvent=null;$('eventDetail').hidden=true;await refresh();};}select.replaceChildren();for(const b of storedBooks()){const o=make('option','',b.title+' · '+b.id.slice(0,4));o.value=b.id;select.append(o);}select.value=book;}
   async function createBook(){try{const b=await api('/api/journal/books',json({title:'나의 이야기'}));saveBook(b);selectedEvent=null;$('eventDetail').hidden=true;await refresh();}catch(e){note(e.message,true);}}
-  async function show(){showLibrary(false);cancelReveal();$('new').hidden=true;screen='journal';$('journal').hidden=false;$('studio').hidden=$('gallery').hidden=true;$('studioNav').removeAttribute('aria-current');$('galleryNav').removeAttribute('aria-current');$('journalNav').setAttribute('aria-current','page');history.replaceState(null,'','#journal');
+  async function show(){showLibrary(false);cancelReveal();screen='journal';$('journal').hidden=false;$('studio').hidden=$('gallery').hidden=true;$('galleryNav').removeAttribute('aria-current');$('journalNav').setAttribute('aria-current','page');history.replaceState(null,'','#journal');
     if(!book){book=localStorage.getItem(key);if(!book){if(!booting)booting=createBook();await booting;booting=null;return;}bookSelect();}await refresh();}
   const running=()=>data&&[...data.entries,...data.reflections].some(x=>['routing','drawing','composing'].includes(x.status));
   async function refresh(){if(!book||fetching)return;
@@ -200,10 +200,10 @@ window.Journal=(()=>{
       $('journalHistory').open=true;const box=$('eventDetail');box.hidden=false;box.replaceChildren();
       const top=make('div','journal-section-title');top.append(make('h2','',event.title),btn('닫기',()=>{box.hidden=true;selectedEvent=null;}));
       box.append(top,make('p','journal-hint',sourceReflection?'이 그림을 만들 당시의 기록이에요. 이후에 쓴 일기는 여기에 섞이지 않아요.':'날짜가 떨어져 있어도 같은 이야기로 이어져요. 한 개의 기록으로도 그림을 만들고, 나중에 다시 이어 쓸 수 있어요.'));
-      const controls=make('div','event-actions');const layout=()=>({cols:24,rows:16});
-      d.play=btn(sourceReflection?'이때의 그림과 퍼즐 보기':'그림과 퍼즐 보기',()=>{if(d.ready)playEvent({...d.ready,...layout()},d.event);});controls.append(d.play);
+      const controls=make('div','event-actions');
+      d.play=btn(sourceReflection?'이때의 그림과 퍼즐 보기':'그림과 퍼즐 보기',()=>{if(d.ready)playEvent(d.ready,d.event);});controls.append(d.play);
       if(sourceReflection)controls.append(btn('이 묶음의 모든 기록 보기',()=>openEvent(id)));
-      d.finish=btn('지금까지의 이야기로 그림 만들기',()=>openReflectionLayout({event_id:id,...layout(),first_day:d.event.records[0].day,last_day:d.event.records.at(-1).day}));
+      d.finish=btn('지금까지의 이야기로 그림 만들기',()=>openReflectionLayout({event_id:id,first_day:d.event.records[0].day,last_day:d.event.records.at(-1).day}));
       if(!sourceReflection)controls.append(d.finish,btn('이 이야기 이어 쓰기',()=>{showLibrary(false);setReply(null);$('diaryWords').placeholder=`${event.title}에서 새롭게 있었던 일을 들려주세요. 이어진 일이 없어도 괜찮아요.`;$('diaryForm').scrollIntoView({block:'center'});$('diaryWords').focus();}));
       d.records=make('div');box.append(controls,d.records);updateEventRecords(d);syncEventDetail();box.scrollIntoView({block:'start'});
     }catch(e){if(selectedEvent===d){selectedEvent=null;$('eventDetail').hidden=true;note(e.message,true);}}

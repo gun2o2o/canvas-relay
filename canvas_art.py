@@ -124,33 +124,8 @@ class CanvasState(TypedDict, total=False):
     shared_id: str
 
 
-NODE_INFO = {
-    "prepare": ("구도 준비", "입력과 화풍 참조로 다음 칸을 정해요."),
-    "chat_worker": ("Codex 하위 에이전트", "request_worker가 이미지 생성 도구로 그려요."),
-    "openai_image": ("OpenAI 이미지 API", os.getenv("ILLUSTRATION_MODEL","gpt-image-1.5")),
-    "unavailable": ("생성 연결 없음", "도우미나 이미지 API 연결이 필요해요."),
-    "compose": ("캔버스 합성", "Pillow로 새 붓질을 해당 칸에 합쳐요."),
-    "publish": ("공유 갤러리 저장", "한 칸을 채울 때마다 같은 작품에 저장해요."),
-}
-
-
 def provider(_state=None):
     return "chat_worker" if CHAT else ("openai_image" if LIVE else "unavailable")
-
-
-# Display real operations within each graph node, including subprocess and browser events.
-STEPS = {
-    "validate":"입력 검사", "locate":"칸 위치", "prompt":"지시 작성", "refs":"참조 준비",
-    "enqueue":"요청 등록", "claim":"인수 대기", "inspect":"자료 확인", "draw":"이미지 생성",
-    "deliver":"결과 수신", "check":"이미지 검증", "blend":"캔버스 합성", "encode":"이미지 압축",
-    "publish":"공유 저장", "local":"기기 저장"
-}
-
-
-def visible_steps(mode):
-    if mode == "unavailable":
-        return ["validate","locate","prompt","unavailable"]
-    return [key for key in STEPS if mode=="chat_worker" or key not in ("enqueue","claim","inspect")]
 
 
 def prepare(s):

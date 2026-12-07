@@ -148,7 +148,6 @@ def wait():
 
 def claim_action(action, key, token, title=None):
     from canvas_art import Painting, encode, raster, target_png
-    from workflow import Reading, Tale
     from puzzle_studio import CompositionPlan
     from journal_studio import DiaryProposal, ReflectionPlan, MotifPlan
     def check(con):
@@ -193,8 +192,17 @@ def claim_action(action, key, token, title=None):
         else:
             image = encode(raster(raw, layer=bool(payload.get("overlay"))), "WEBP")
         result = Painting(title=title[:40], image="data:image/webp;base64," + base64.b64encode(image).decode()).model_dump_json()
-    elif action == "reply" and kind in ("read","story","compose_plan","diary_route","reflection_plan","motif_layout"):
-        result = {"read":Reading, "story":Tale,"compose_plan":CompositionPlan,"diary_route":DiaryProposal,"reflection_plan":ReflectionPlan,"motif_layout":MotifPlan}[kind].model_validate_json(sys.stdin.buffer.read(128000 if kind in ("diary_route","reflection_plan","motif_layout") else 20000)).model_dump_json()
+    elif action == "reply":
+        schemas = {
+            "compose_plan": CompositionPlan,
+            "diary_route": DiaryProposal,
+            "reflection_plan": ReflectionPlan,
+            "motif_layout": MotifPlan,
+        }
+        if kind not in schemas:
+            sys.exit("잘못된 응답 형식")
+        limit = 20000 if kind == "compose_plan" else 128000
+        result = schemas[kind].model_validate_json(sys.stdin.buffer.read(limit)).model_dump_json()
     else:
         sys.exit("잘못된 응답 형식")
     with db() as con:

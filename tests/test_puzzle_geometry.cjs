@@ -10,7 +10,7 @@ function sides(path){
   return edges;
 }
 function same(a,b){a.flat().forEach((n,i)=>assert.ok(Math.abs(n-b.flat()[i])<1e-8));}
-for(const [cols,rows] of [[2,2],[3,3],...G.presets]){
+for(const [cols,rows] of [[2,2],[3,3],[24,16]]){
   const g=G.layout({cols,rows});assert.equal(g.count,cols*rows);assert.equal(g.width/g.height,cols/rows);
   const shapes=Array.from({length:g.count},(_,i)=>sides(G.path(i,cols,rows)));
   shapes.forEach((shape,i)=>{

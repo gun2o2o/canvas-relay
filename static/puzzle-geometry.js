@@ -1,7 +1,6 @@
 /* Pure geometry shared by the collection, reveal animation and playable puzzle. */
 (function(root){
   'use strict';
-  const presets=[[24,16]];
   function layout(board){
     const cols=board.cols||board.size||24,rows=board.rows||board.size||16;
     return {cols,rows,count:cols*rows,width:900,height:900*rows/cols,step:900/cols};
@@ -47,7 +46,7 @@
     return groups;
   }
   function gameKey(board){const g=layout(board);return `story.puzzle.play.${board.id}.${g.cols}x${g.rows}`;}
-  const api={presets,layout,path,fragments,gameKey,assemblyGroups};
+  const api={layout,path,fragments,gameKey,assemblyGroups};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.PuzzleGeometry=api;
 })(globalThis);
