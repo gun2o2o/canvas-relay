@@ -37,7 +37,7 @@ main:has(#journal:not([hidden])) { margin-block: 0; }
 .chat-turn .review-card { background: transparent; padding: 0; margin: 0; border: 0; border-radius: 0; box-shadow: none; white-space: normal; width: 100%; }
 .chat-turn .review-card .followup-question { color: inherit; font-weight: 500; }
 .text-action { font-size: 13px; color: var(--ink); padding: 5px 0; text-decoration: underline; text-underline-offset: 4px; }
-#chatCompose { margin: 0 0 8px; }
+
 #chatPane .diary-form { flex: none; margin: 0 0 max(16px,env(safe-area-inset-bottom)); padding: 13px 16px 10px; background: #fff; border: 1px solid var(--line); border-radius: 19px; box-shadow: 0 3px 16px #0000000a; }
 #chatPane .diary-form:focus-within { border-color: #777; }
 #journal #diaryWords { min-height: 36px; height: 2.4em; max-height: 17dvh; margin: 0; resize: vertical; font-size: 16px; }
@@ -60,3 +60,30 @@ main:has(#journal:not([hidden])) { margin-block: 0; }
   .chat-user { max-width: 88%; }
   .diary-actions { gap: 3px; }
 }
+
+.diary-calendar { width: min(100%, 640px); margin: 18px auto 8px; color: #272b27; }
+.diary-calendar header, .diary-calendar footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.diary-calendar header { margin-bottom: 10px; }
+.diary-calendar h2 { margin: 3px 0 0; font-size: 1.15rem; letter-spacing: -.03em; }
+.diary-calendar small, .diary-calendar footer span, .chat-original summary { color: #61695e; font-size: .84rem; }
+.diary-calendar footer { margin-top: 10px; }
+.calendar-painting, .calendar-week { display: block; width: 100%; padding: 0; background: #f5f4ee; border: 0; border-radius: 10px; overflow: hidden; cursor: pointer; }
+.calendar-painting img, .calendar-week img { width: 100%; aspect-ratio: 3/2; display: block; object-fit: contain; }
+.calendar-link { color: #354f40; border: 0; background: transparent; padding: 8px; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+.calendar-weeks { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.calendar-week { text-align: start; display: flex; flex-direction: column; justify-content: end; }
+.calendar-week:disabled { cursor: default; color: #60665f; opacity: 1; }
+.calendar-week:disabled::before { content: ''; display: block; width: 100%; aspect-ratio: 3/2; }
+.calendar-week span { display: block; width: 100%; padding: 7px 10px; background: #f6f7f3; font-size: .84rem; }
+.chat-original { margin-top: 5px; }
+.chat-original summary { cursor: pointer; }
+#libraryCanvasMount .diary-calendar { margin: 10px auto 32px; }
+
+.month-painting { position: relative; }
+.month-area { position: absolute; border: 2px solid white; box-shadow: 0 0 0 1px #304837; border-radius: 10px; pointer-events: none; }
+.month-themes, .month-archive { margin-top: 12px; }
+.month-themes details { border-bottom: 1px solid var(--line); }
+.month-themes summary, .month-archive summary { padding: 9px 0; cursor: pointer; font-size: .9rem; }
+.month-themes ul { list-style: none; margin: 0; padding: 0 0 6px 12px; }
+.month-themes .calendar-link { text-align: left; font-size: .85rem; }
+.diary-calendar .month-status { margin: 12px 0; color: var(--muted); }

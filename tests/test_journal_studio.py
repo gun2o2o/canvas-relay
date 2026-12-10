@@ -203,7 +203,7 @@ class JournalTests(unittest.TestCase):
             js.infer_proposal(context)
             self.assertEqual(ask.call_args.args[0],'diary_route')
             self.assertIn('response_schema',ask.call_args.args[1])
-        for workflow,node in [('journal','route'),('reflection','reflect_events')]:
+        for workflow,node in [('journal','route'),('reflection','reflect_events'),('month','month_themes')]:
             graph=self.client.get('/api/flow',params={'workflow':workflow}).json()
             self.assertIn(node,graph['nodes'])
 

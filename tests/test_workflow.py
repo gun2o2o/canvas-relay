@@ -39,12 +39,15 @@ class StudioAdapterTests(unittest.TestCase):
         proposal = {
             "question": "",
             "reason": "새로운 장면이에요.",
-            "segments": [{"event_id": "", "title": "종이배", "quote": "배를 접었어.", "scene": "종이배를 접는 장면"}],
+            "segments": [{"event_id": "", "title": "종이배", "quote": "배를 접었어.", "scene": "종이배를 접는 장면", "canvas_zone": "land"}],
         }
 
         def handler(request):
             payload = json.loads(request.content)
             self.assertEqual(payload["response_format"]["json_schema"]["name"], "DiaryProposal")
+            segment = payload["response_format"]["json_schema"]["schema"]["$defs"]["SegmentProposal"]
+            self.assertIn("canvas_zone", segment["required"])
+            self.assertNotIn("default", segment["properties"]["canvas_zone"])
             self.assertEqual(payload["messages"][-1]["content"], "배를 접었어.")
             return httpx.Response(200, json={
                 "id": "synthetic", "object": "chat.completion", "created": 0, "model": "test",

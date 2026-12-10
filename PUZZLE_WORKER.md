@@ -43,6 +43,7 @@ only while the user's worker-resume authorization remains active.
   `bridge.py image ID TOKEN`. Return one landmark per provided event ID, with
   motif, placement, normalized x/y centers and width/height boxes, using the supplied schema.
   Do not omit unfinished event groups or invent closure.
+- For `month_themes`, group the supplied scene IDs into broad threads that recur across the month. Give every scene one group and describe the scenery for each group. Reply with the supplied `MonthPlan` schema.
 - All planning jobs use `bridge.py reply ID TOKEN`, never `reply-paint`.
 - `motif_layout`: inspect all numbered transparent subject groups. Return exactly one placement per source_id, with x/y center and width/height. Choose meaningful positions and sizes, avoid hiding any source. Return background-only context in setting.
 - `paint` distinguishes transparent confirmed subjects from background-only generation. Never redraw the subjects when asked for a supporting background.

@@ -37,7 +37,7 @@
           <p>글이나 그림으로 들려줘. 같이 한 장면을 그려 보자.</p>
         </div>
         <div id="chatThread"></div>
-        <button id="chatCompose" class="text-action" type="button" hidden>이야기를 한 그림으로 모으기</button>
+        <div id="chatCanvasMount"></div>
       </div>
       <form id="diaryForm" class="diary-form">
         <div id="answerContext" hidden><span id="answerPrompt"></span><button id="cancelAnswer" type="button">새 이야기 쓰기</button></div>
@@ -51,6 +51,7 @@
       </form>
     </div>
     <section id="journalLibrary" hidden aria-label="이야기 보관함">
+    <div id="libraryCanvasMount"></div>
     <section id="journalBasketPanel" class="journal-basket-panel" aria-label="이야기 조각 바구니" hidden>
       <div class="basket-filter"><select id="basketEvent" aria-label="바구니의 이야기 묶음"></select></div>
       <div id="journalBasketMount"></div>

@@ -90,7 +90,7 @@ function draw(){
   if(board.status==='error')message(board.error,true);
   $('form').hidden=!!board.legacy;
   document.querySelector('.presets').hidden=!!board.legacy;
-  $('returnJournal').hidden=!(board.sourceEvent||board.sourcePeriod);
+  $('returnJournal').hidden=!(board.sourceEvent||board.sourcePeriod||board.sourceCalendar);
   $('finalMarkers').replaceChildren();
   for(const [i,p] of (board.landmarks||[]).entries()){
     const marker=document.createElement('button');marker.className='landmark';marker.textContent=i+1;marker.style.left=p.x*100+'%';marker.style.top=p.y*100+'%';

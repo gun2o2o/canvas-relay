@@ -30,3 +30,5 @@
 !static/puzzle-geometry.js
 !static/minimal.css
 !motif_composer.py
+!journal_calendar.py
+!static/assets/week-landscape.webp
