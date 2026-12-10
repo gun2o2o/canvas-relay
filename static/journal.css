@@ -40,10 +40,8 @@
   position: relative;
   aspect-ratio: 3 / 2;
   margin-top: .75rem;
-  background-color: #faf7ee;
-  background-image: radial-gradient(#d2c9b9 1px, transparent 1px);
-  background-size: 5% 5%;
-  background-position: center;
+  background: white;
+  box-shadow: inset 0 0 0 1px #d9dfd8;
   border-radius: .5rem;
 }
 .reflection-canvas .reflection-placement {

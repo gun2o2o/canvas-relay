@@ -9,7 +9,7 @@ For `kind=paint`, inspect `payload.workflow`:
 - `puzzle`, phase `piece`: read the fixed `assets/landscape-style.png` and optional
   `bridge.py image ID TOKEN`. Honor payload.transparent_background: true means an isolated painted subject group with actual alpha; false means an opaque picture.
 - `puzzle`, phase `final`: read fixed style FIRST and `bridge.py canvas ID TOKEN`
-  SECOND. Canvas is a numbered contact sheet of ALL source images, not the old
+  SECOND. When the reference order includes `approved_layout`, keep the transparent subjects’ positions as a guide and return only the continuous opaque scenery underneath them. Otherwise the canvas is a numbered contact sheet of ALL source images, not the old
   painting, and not a target crop. Inspect every piece. Follow the supplied full
   composition plan, preserving all motifs. Generate one coherent full landscape.
 - Never call `target`. Honor `output_size` and `transparent_background`.

@@ -45,7 +45,7 @@ app.include_router(journal_studio.router)
 
 @app.get("/api/flow")
 def flow(workflow: str = 'puzzle'):
-    graphs={'journal':journal_studio.GRAPH,'reflection':journal_studio.REFLECTION_GRAPH,'month':journal_studio.MONTH_GRAPH}
+    graphs={'journal':journal_studio.GRAPH,'reflection':journal_studio.REFLECTION_GRAPH,'month':journal_studio.MONTH_GRAPH,'week':journal_studio.WEEK_GRAPH}
     if workflow in graphs:
         graph=graphs[workflow]
         return {"provider":provider(),"workflow":workflow,

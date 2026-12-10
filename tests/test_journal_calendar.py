@@ -5,6 +5,8 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from PIL import Image
+from fastapi.testclient import TestClient
+from main import app
 import gallery_store
 import journal_calendar as calendar
 import journal_studio as journal
@@ -15,12 +17,14 @@ class CalendarTests(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         location = Path(directory.name)
-        backdrop = location / 'field.png'
-        Image.new('RGB', (300, 200), 'white').save(backdrop)
-        for target in (patch.object(calendar, 'BACKGROUND', backdrop),
-                       patch.object(gallery_store, 'DB', location / 'journal.db')):
+        for target in (patch.object(calendar,'WEEK_SIZE',(300,200)),
+                       patch.object(gallery_store,'DB',location/'journal.db'),
+                       patch.dict('os.environ',STUDIO_PASSWORD='calendar-test')):
             target.start()
             self.addCleanup(target.stop)
+        self.client=TestClient(app)
+        self.addCleanup(self.client.close)
+        self.client.post('/api/login',json={'password':'calendar-test'}).raise_for_status()
         journal.initialize()
         stream = BytesIO()
         Image.new('RGBA', (22, 20), 'red').save(stream, 'PNG')
@@ -43,6 +47,48 @@ class CalendarTests(unittest.TestCase):
         with journal.db() as c:
             return calendar.image_bytes(c, book, cycle, week, count)
 
+    def submit(self, work, generate, positions=None):
+        if positions is None:
+            positions=[{k:p[k] for k in ('source_id','x','y')} for p in work['items']]
+        return self.client.post('/api/journal/reflections/'+work['id']+'/layout',
+                                json={'revision':work['layout_revision'],'generate':generate,'positions':positions})
+
+    def test_week_edit_persists_and_generation_uses_exact_transparent_foreground(self):
+        self.seed('one')
+        self.finish('one')
+        def work(count):
+            with journal.db() as c:return calendar.album(c,'A',count)[0]['weeks'][0]['work']
+        item=work(1)
+        new=[{'source_id':'one-0','x':.25,'y':.25}]
+        with patch.object(journal.ps,'generate') as art:
+            self.assertEqual(self.submit(item,False,[dict(new[0],source_id='foreign')]).status_code,422)
+            self.submit(item,False,new).raise_for_status()
+            self.assertEqual(self.submit(item,True,new).status_code,409)
+            art.assert_not_called()
+        journal.initialize()
+        draft=work(1)
+        with Image.open(BytesIO(self.image(1,1,1))) as preview:
+            self.assertEqual(preview.getpixel((75,50)),(255,0,0,255))
+            self.assertEqual(preview.getpixel((150,132))[3],0)
+        blue=BytesIO()
+        Image.new('RGB',(300,200),'blue').save(blue,'PNG')
+        with patch.object(journal.ps,'generate',return_value=(blue.getvalue(),'배경')) as art:
+            self.submit(draft,True,new).raise_for_status()
+        self.assertTrue(art.call_args.kwargs['layout_reference'])
+        with Image.open(BytesIO(art.call_args.kwargs['sheet'])) as ref:
+            self.assertEqual(ref.getpixel((75,50)),(255,0,0,255))
+            self.assertEqual(ref.getpixel((150,132))[3],0)
+        with Image.open(BytesIO(self.image(1,1,1))) as result:
+            self.assertEqual(result.convert('RGB').getpixel((75,50)),(255,0,0))
+            self.assertEqual(result.convert('RGB').getpixel((150,132)),(0,0,255))
+        self.seed('two');self.finish('two')
+        self.assertEqual(work(2)['status'],'layout')
+        pin=next(p for p in work(2)['items'] if p['source_id']=='one-0')
+        self.assertEqual((pin['x'],pin['y']),(.25,.25))
+        self.assertEqual(self.submit(work(1),True).status_code,409)
+        with Image.open(BytesIO(self.image(1,1,2))) as fresh:
+            self.assertEqual(fresh.getpixel((0,0))[3],0)
+
     def test_freezes_at_seven_builds_month_at_28_and_reflows_before_closing(self):
         self.seed('unfinished', scenes=2, missing=True)
         with self.assertRaises(ValueError):
@@ -59,8 +105,9 @@ class CalendarTests(unittest.TestCase):
             if n == 2:
                 with Image.open(BytesIO(first)) as before, Image.open(BytesIO(self.image(1, 1, 2))) as after:
                     # First landed near the center; two paintings occupy distinct spaces.
-                    self.assertLess(before.getpixel((150, 132))[1], 80)
-                    self.assertGreater(after.getpixel((150, 132))[1], 200)
+                    self.assertEqual(before.getpixel((150,132)),(255,0,0,255))
+                    self.assertEqual(after.getpixel((150,132))[3],0)
+                    self.assertEqual(before.getpixel((0,0))[3],0)
             if n == 7:
                 frozen = self.image(1, 1, 7)
                 self.assertIsNone(self.image(1, 2, 1))
@@ -71,7 +118,15 @@ class CalendarTests(unittest.TestCase):
                      patch.object(journal.ps, 'generate', return_value=(self.motif,'풍경')) as art:
                     journal.run_reflection(job,'test')
                 planner.assert_called_once()
+                art.assert_not_called()
+                self.assertIsNone(self.image(1,0,28))
+                with journal.db() as c:work=calendar.album(c,'A',28)[0]['work']
+                self.assertEqual(work['status'],'layout')
+                with patch.object(journal.ps,'generate',return_value=(self.motif,'월간 풍경')) as art:
+                    self.submit(work,True).raise_for_status()
                 art.assert_called_once()
+                with Image.open(BytesIO(art.call_args.kwargs['sheet'])) as ref:
+                    self.assertEqual(ref.getpixel((0,0))[3],0)
                 snapshot = journal.reflection_view(job)
                 self.assertEqual(snapshot['status'], 'ready')
                 themes = snapshot['plan']['themes']
@@ -129,6 +184,9 @@ class CalendarTests(unittest.TestCase):
             with patch.object(journal,'infer_month_themes',side_effect=self.plan), \
                  patch.object(journal.ps,'generate',side_effect=RuntimeError('temporary image failure')):
                 client.post(retry).raise_for_status()
+                work=view()['work']
+                self.assertEqual(work['status'],'layout')
+                self.submit(work,True).raise_for_status()
                 self.assertEqual(view()['work']['status'],'error')
             journal.initialize()
             with patch.object(journal,'infer_month_themes') as planner, \
