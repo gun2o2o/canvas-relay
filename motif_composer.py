@@ -4,7 +4,7 @@ import math
 from PIL import Image, ImageOps
 
 SIZE=(1536,1024)
-GRID=(24,16)
+GRID=(48,32)
 TARGET_MOTIFS=8
 SUBJECT_AREA_BUDGET=.40
 

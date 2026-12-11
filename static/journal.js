@@ -59,7 +59,7 @@ window.Journal=(()=>{
   }
   function openCalendarPuzzle(title,image,work){
     cancelReveal();
-    board={id:'calendar-'+image,size:3,cols:24,rows:16,pieces:[],painting:image,
+    board={id:'calendar-'+image,size:3,cols:diaryGrid.cols,rows:diaryGrid.rows,pieces:[],painting:image,
       plan:{title},legacy:true,sourceCalendar:true,status:'ready',workflow:work?.workflow||'journal',run_id:work?.run_id,stage:work?.stage};
     revealSeen.add(board.id);playing=false;game=null;resetFile();message();showStudio();startGame();
   }
@@ -89,37 +89,178 @@ window.Journal=(()=>{
     editingFinished=work.id;calendarSignature='';renderCalendar();
   }
 
+  const diaryGrid=PuzzleGeometry.layout({});
+  const diaryTilePaths=Array.from({length:diaryGrid.count},(_,i)=>
+    new Path2D(PuzzleGeometry.path(i,diaryGrid.cols,diaryGrid.rows)));
+
+  function makeDiaryGuide(){
+    const guide=make('canvas');
+    guide.width=1200;guide.height=800;
+    const ctx=guide.getContext('2d');
+    ctx.scale(guide.width/diaryGrid.width,guide.height/diaryGrid.height);
+    const seams=new Path2D();
+    for(const path of diaryTilePaths)seams.addPath(path);
+    ctx.lineWidth=diaryGrid.step*.045;
+    ctx.strokeStyle='rgba(109,99,83,.30)';
+    ctx.stroke(seams);
+    return guide;
+  }
+  let diaryGuide;
+
+  // Keep hit testing in board coordinates independently of the display canvas scale.
+  const maskContext=make('canvas').getContext('2d',{willReadFrequently:true});
+  const insideDiaryTile=(tile,x,y)=>maskContext.isPointInPath(diaryTilePaths[tile],x,y);
+
+  function sceneMask(image,box){
+    const canvas=maskContext.canvas;
+    const scale=1200/diaryGrid.width;
+    canvas.width=Math.max(1,Math.ceil(box.width*scale));
+    canvas.height=Math.max(1,Math.ceil(box.height*scale));
+    maskContext.drawImage(image,0,0,canvas.width,canvas.height);
+    return maskContext.getImageData(0,0,canvas.width,canvas.height);
+  }
+
+  function sceneMosaic(canvas){
+    diaryGuide??=makeDiaryGuide();
+    const layer=make('canvas','scene-mosaic');
+    layer.setAttribute('aria-hidden','true');
+    // An integral number of raster pixels per logical tile, at a 3:2 aspect ratio.
+    layer.width=diaryGuide.width;layer.height=diaryGuide.height;
+    canvas.append(layer);
+    const ctx=layer.getContext('2d');
+    const scenes=new Map();
+    let occupied=new Map(),frame=0;
+    function draw(){
+      frame=0;
+      occupied=new Map();
+      for(const [node,source] of scenes){
+        const {item,image}=source;
+        if(!image.complete||!image.naturalWidth)continue;
+        const patch=PuzzleGeometry.sceneBounds(diaryGrid,item,image.naturalWidth/image.naturalHeight);
+        const previous=source.patch;
+        const resized=!previous||patch.width!==previous.width||patch.height!==previous.height;
+        if(resized)source.mask=sceneMask(image,patch);
+        if(resized||patch.x!==previous.x||patch.y!==previous.y){
+          source.tiles=PuzzleGeometry.paintedTiles(diaryGrid,patch,source.mask,insideDiaryTile);
+          source.outline=new Path2D();
+          for(const tile of source.tiles)source.outline.addPath(diaryTilePaths[tile]);
+        }
+        source.patch=patch;
+        node.style.left=item.x*100+'%';node.style.top=item.y*100+'%';
+        node.style.width=patch.width/diaryGrid.width*100+'%';
+        node.style.height=patch.height/diaryGrid.height*100+'%';
+        if(node.tagName==='BUTTON')node.setAttribute('aria-description',source.tiles.length+'개 퍼즐 조각');
+        for(const tile of source.tiles){
+          if(!occupied.has(tile))occupied.set(tile,[]);
+          occupied.get(tile).push(source);
+        }
+      }
+      const scale=layer.width/diaryGrid.width;
+      ctx.setTransform(scale,0,0,scale,0,0);
+      ctx.clearRect(0,0,diaryGrid.width,diaryGrid.height);
+      ctx.drawImage(diaryGuide,0,0,diaryGrid.width,diaryGrid.height);
+      ctx.fillStyle='#eee4d0';
+      const seams=new Path2D();
+      for(const tile of occupied.keys())seams.addPath(diaryTilePaths[tile]);
+      ctx.fill(seams);
+      for(const {image,patch,outline} of scenes.values()){
+        if(!outline)continue;
+        ctx.save();ctx.clip(outline);
+        ctx.drawImage(image,patch.x,patch.y,patch.width,patch.height);
+        ctx.restore();
+      }
+      ctx.lineWidth=diaryGrid.step*.035;ctx.strokeStyle='rgba(100,80,52,.65)';ctx.stroke(seams);
+    }
+    function refresh(){if(!frame)frame=requestAnimationFrame(draw);}
+    function sceneAt(e){
+      const rect=layer.getBoundingClientRect();
+      const x=(e.clientX-rect.left)/rect.width,y=(e.clientY-rect.top)/rect.height;
+      for(const [tile,sources] of occupied){
+        if(!insideDiaryTile(tile,x*diaryGrid.width,y*diaryGrid.height))continue;
+        const distance=s=>Math.hypot((s.item.x-x)*diaryGrid.cols,(s.item.y-y)*diaryGrid.rows);
+        const painted=sources.findLast(({patch,mask})=>{
+          const u=Math.floor((x*diaryGrid.width-patch.x)*mask.width/patch.width);
+          const v=Math.floor((y*diaryGrid.height-patch.y)*mask.height/patch.height);
+          return u>=0&&u<mask.width&&v>=0&&v<mask.height&&mask.data[4*(v*mask.width+u)+3]>=16;
+        });
+        return painted||sources.reduce((a,b)=>distance(a)<distance(b)?a:b);
+      }
+    }
+    layer.onpointermove=e=>{
+      if(e.pointerType==='mouse'&&!e.buttons)layer.style.cursor=sceneAt(e)?'grab':'';
+    };
+    layer.onpointerdown=e=>{
+      if(e.button!==0)return;
+      const node=sceneAt(e)?.node;
+      if(node?.onpointerdown){
+        node.focus({preventScroll:true});node.onpointerdown(e);e.preventDefault();
+      }
+    };
+    refresh();
+    return {
+      add(node,item){
+        node.classList.add('diary-piece');
+        scenes.set(node,{node,item,image:node.firstElementChild});
+        node.firstElementChild.addEventListener('load',refresh,{once:true});
+        canvas.append(node);refresh();
+      },
+      remove(node){scenes.delete(node);node.remove();refresh();},
+      refresh
+    };
+  }
+
+  function pieceCanvas(items,onMove){
+    const canvas=make('span','cutout-canvas');
+    if(onMove){
+      canvas.setAttribute('role','group');canvas.setAttribute('aria-label','빈 캔버스에서 그림 배치');
+    }else canvas.setAttribute('aria-hidden','true');
+    const mosaic=sceneMosaic(canvas);
+    const scenes=new Map(data.scenes.map(scene=>[scene.id,scene]));
+    for(const item of items){
+      const scene=scenes.get(item.source_id);
+      if(!scene)continue;
+      const node=make(onMove?'button':'span','cutout');
+      if(onMove){node.type='button';node.setAttribute('aria-label',scene.words+' 위치');}
+      const img=make('img');img.alt='';img.draggable=false;img.src=scene.image;
+      node.append(img);mosaic.add(node,item);
+      if(onMove)bindCanvasDrag(node,canvas,item,(x,y)=>{
+        item.x=Math.min(1-item.width/2,Math.max(item.width/2,x));
+        item.y=Math.min(1-item.height/2,Math.max(item.height/2,y));
+        mosaic.refresh();onMove();
+      },.01);
+    }
+    return canvas;
+  }
+
+  function waitingCanvas(work){
+    const canvas=pieceCanvas(work.items);
+    canvas.dataset.composing=work.id;
+    return canvas;
+  }
+
+  function finishedPicture(button,src,title,work,previous){
+    const image=cardArt(src,title);image.loading='eager';button.append(image);
+    if(!previous||previous.dataset.composing!==work.id)return;
+    previous.classList.add('merging-pieces');button.append(previous);
+    image.decode().then(async()=>{
+      if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+        await previous.animate([{opacity:1},{opacity:0}],{duration:700,easing:'ease-out'}).finished;
+      }
+    }).catch(()=>{}).finally(()=>previous.remove());
+  }
+
   function renderLayout(work){
     let edit=layoutEdits.get(work.id);
     if(!edit||edit.revision!==work.layout_revision){
       edit={revision:work.layout_revision,items:work.items.map(p=>({...p})),dirty:false};
       layoutEdits.set(work.id,edit);
     }
-    const canvas=make('div','cutout-canvas');
-    canvas.setAttribute('role','group');canvas.setAttribute('aria-label','빈 캔버스에서 그림 배치');
-    const hint=make('p','layout-hint','그림을 끌거나 방향키로 자리를 옮겨 봐.');
+    const hint=make('p','layout-hint','그림을 끌거나 방향키를 누르면 조각 묶음이 함께 움직여.');
     const actions=make('div','cutout-actions');
     const save=btn('배치 저장',()=>submit(false),'calendar-link');
     const finish=btn('이 배치로 배경 만들기',()=>submit(true),'action');
     save.disabled=!edit.dirty;
-    const scenes=new Map(data.scenes.map(s=>[s.id,s]));
-    for(const item of edit.items){
-      const scene=scenes.get(item.source_id);
-      if(!scene)continue;
-      const node=make('button','cutout');node.type='button';
-      node.setAttribute('aria-label',scene.words+' 위치');
-      const img=make('img');img.src=scene.image;img.alt='';img.draggable=false;
-      node.append(img);canvas.append(node);
-      function position(){
-        Object.assign(node.style,{left:item.x*100+'%',top:item.y*100+'%',width:item.width*100+'%',height:item.height*100+'%'});
-      }
-      position();
-      bindCanvasDrag(node,canvas,item,(x,y)=>{
-        item.x=Math.min(1-item.width/2,Math.max(item.width/2,x));
-        item.y=Math.min(1-item.height/2,Math.max(item.height/2,y));
-        edit.dirty=true;save.disabled=false;position();
-      },.01);
-    }
+    const canvas=pieceCanvas(edit.items,()=>{edit.dirty=true;save.disabled=false;});
     async function submit(generate){
       if(busy)return;
       save.disabled=finish.disabled=true;
@@ -167,6 +308,7 @@ window.Journal=(()=>{
       for(const m of months){const opt=make('option','',m.cycle+'번째 달');opt.value=m.cycle;picker.append(opt);}
       picker.value=cycleNumber;picker.onchange=()=>selectCalendar('month',Number(picker.value),1);head.append(picker);
     }else if(!monthly)head.append(btn('한 달 보기',()=>selectCalendar('month',cycleNumber,weekNumber),'calendar-link'));
+    const previous=calendarPanel.querySelector('[data-composing]');
     calendarPanel.replaceChildren(head);
     if(monthly){
       const work=month.work;
@@ -175,7 +317,7 @@ window.Journal=(()=>{
       }else if(month.image){
         const art=btn('',()=>showDetail(month.title,month.image),'calendar-painting month-painting');
         art.setAttribute('aria-label','한 달 그림 크게 보기');
-        const picture=cardArt(month.image,month.title);picture.loading='eager';art.append(picture);
+        finishedPicture(art,month.image,month.title,work,previous);
         const marker=make('span','month-area');marker.hidden=true;art.append(marker);
         calendarPanel.append(art);
 
@@ -208,8 +350,9 @@ window.Journal=(()=>{
       }else if(work){
         const status=make('p','month-status');
         status.setAttribute('role','status');
-        status.textContent=work.status==='composing'?(work.stage==='month_art'?'주제별 장면이 담길 풍경을 그리고 있어…':'네 주의 이야기에서 이어지는 주제를 찾고 있어…'):
+        status.textContent=work.status==='composing'?(work.items.length?'주제별 장면이 담길 풍경을 그리고 있어…':'네 주의 이야기에서 이어지는 주제를 찾고 있어…'):
           work.status==='error'?(work.error||'한 달 그림을 다시 만들 수 있어.'):'네 주의 일기가 모였어.';
+        if(work.status==='composing'&&work.items.length)calendarPanel.append(waitingCanvas(work));
         calendarPanel.append(status);
         if(work.status==='queued'||work.status==='error'){
           calendarPanel.append(btn(work.status==='error'?'한 달 그림 다시 만들기':'주제별 한 달 그림 만들기',
@@ -220,8 +363,8 @@ window.Journal=(()=>{
       for(const w of month.weeks){
         const tile=btn('',()=>selectCalendar('week',cycleNumber,w.week),'calendar-week');
         tile.disabled=!w.image;
-        if(w.image)tile.append(cardArt(w.image,w.week+'주차 풍경'));
-        tile.append(make('span','',w.week+'주차 · '+(w.complete?'완성':w.count?w.count+' / 7':'아직 비어 있어요')));
+        if(w.image)tile.append(w.work.status==='ready'?cardArt(w.image,w.week+'주차 풍경'):pieceCanvas(w.work.items));
+        tile.append(make('span','week-label',w.week+'주차 · '+(w.complete?'완성':w.count?w.count+' / 7':'아직 비어 있어요')));
         grid.append(tile);
       }
       if(month.image){
@@ -233,14 +376,13 @@ window.Journal=(()=>{
       if(!work)return;
       if(work.status==='composing'){
         const progress=make('p','month-status','그림 자리에 맞춰 배경을 그리고 있어…');
-        const preview=cardArt(week.image+'&preview=1','확정한 주간 배치');preview.className='layout-preview';preview.loading='eager';
-        progress.setAttribute('role','status');calendarPanel.append(preview,progress);
+        progress.setAttribute('role','status');calendarPanel.append(waitingCanvas(work),progress);
       }else if(work.status!=='ready'||editingFinished===work.id){
         renderLayout(work);
       }else{
         const painting=btn('',()=>showDetail(title,week.image),'calendar-painting');
         painting.setAttribute('aria-label',title+' 크게 보기');
-        const img=cardArt(week.image,title);img.loading='eager';painting.append(img);
+        finishedPicture(painting,week.image,title,work,previous);
         const actions=make('footer');actions.append(btn('배치 다시 편집',()=>editFinished(work),'calendar-link'));
         if(week.complete)actions.append(btn('퍼즐 맞추기',()=>openCalendarPuzzle(title,week.image,work),'action'));
         calendarPanel.append(painting,actions);
@@ -438,18 +580,18 @@ window.Journal=(()=>{
     basketUI.magic.hidden=!casting;basketUI.stage.classList.toggle('casting',!!casting);basketUI.button.disabled=!count;
     basketUI.caption.textContent=casting?'마법을 부리는 중':active?.status==='drawing'?`장면을 그리고 있어요 · ${count}조각 모임`:`${basketUI.pieces.length}개 소재 · ${count}조각`;
   }
-  async function createReflection(fields){const r=await api('/api/journal/books/'+book+'/reflections',json({...fields,cols:24,rows:16,request_id:uid()}));lastJob=r.id;note('이야기들을 한 장으로 돌아보고 있어요.');return r;}
+  async function createReflection(fields){const r=await api('/api/journal/books/'+book+'/reflections',json({...fields,...PuzzleGeometry.paintingSize,request_id:uid()}));lastJob=r.id;note('이야기들을 한 장으로 돌아보고 있어요.');return r;}
   async function playEvent(ref,event){
     try{
       const original=event||await api('/api/journal/events/'+ref.event),source=ref.sources.find(s=>s.event===ref.event);
       const chosen={...original,records:original.records.filter(r=>source.segments.includes(r.id))};cancelReveal();
-      board={id:'journal-'+ref.id,size:ref.size,cols:24,rows:16,pieces:chosen.records.filter(r=>r.image).map(r=>({id:r.id,words:r.scene,title:chosen.title,day:r.day,image:r.image,fragment_layout:r.fragment_layout})),painting:ref.image,plan:ref.plan,legacy:true,sourceEvent:true,status:'ready',workflow:'reflection',kind:'event',run_id:ref.run_id};
+      board={id:'journal-'+ref.id,size:ref.size,...PuzzleGeometry.paintingSize,pieces:chosen.records.filter(r=>r.image).map(r=>({id:r.id,words:r.scene,title:chosen.title,day:r.day,image:r.image,fragment_layout:r.fragment_layout})),painting:ref.image,plan:ref.plan,legacy:true,sourceEvent:true,status:'ready',workflow:'reflection',kind:'event',run_id:ref.run_id};
       playing=false;game=null;resetFile();message();showStudio();
     }catch(e){note(e.message,true);}
   }
   function viewReflection(ref){
     cancelReveal();const ids=new Set(ref.sources.flatMap(s=>s.segments));
-    board={id:'journal-'+ref.id,size:ref.size,cols:24,rows:16,pieces:(data.scenes||[]).filter(p=>ids.has(p.id)),painting:ref.image,plan:ref.plan,legacy:true,sourcePeriod:true,status:'ready',workflow:'reflection',kind:'period',placements:ref.placements,run_id:ref.run_id,landmarks:ref.plan.landmarks,reflection:ref};
+    board={id:'journal-'+ref.id,size:ref.size,...PuzzleGeometry.paintingSize,pieces:(data.scenes||[]).filter(p=>ids.has(p.id)),painting:ref.image,plan:ref.plan,legacy:true,sourcePeriod:true,status:'ready',workflow:'reflection',kind:'period',placements:ref.placements,run_id:ref.run_id,landmarks:ref.plan.landmarks,reflection:ref};
     playing=false;game=null;resetFile();message();showStudio();
   }
   async function showSource(ref,event){await show();await openEvent(event,ref);}
@@ -462,7 +604,7 @@ window.Journal=(()=>{
       else if(r.status!=='ready')section.append(make('p','journal-progress','그림을 만드는 중…'));
       else{
         const open=()=>r.kind==='event'?playEvent(r):viewReflection(r),art=btn('',open,'painting-preview'),img=make('img');img.src=r.image;img.alt=r.plan.title;art.setAttribute('aria-label',r.plan.title+' 크게 보기');art.append(img);section.append(art);
-        const actions=make('div','reflection-actions');actions.append(btn('그림 열기 · 384조각',open,'primary'));
+        const actions=make('div','reflection-actions');actions.append(btn(`그림 열기 · ${diaryGrid.count.toLocaleString('ko-KR')}조각`,open,'primary'));
         const more=make('details','quiet-details');more.append(make('summary','','이야기 · 공유'),make('p','journal-hint',`${r.first_day} — ${r.last_day}`));
         r.sources.forEach(source=>more.append(btn(source.title,()=>openEvent(source.event,r))));
         more.append(btn('그림만 갤러리에 공유',()=>action(async()=>{await api('/api/journal/reflections/'+r.id+'/share',{method:'POST'});note('그림을 갤러리에 공유했어요.');})));
@@ -482,6 +624,7 @@ window.Journal=(()=>{
     const finish=$('finishReflectionLayout'),auto=$('autoReflection'),error=$('reflectionLayoutError');
     const placements=new Map();
     canvas.replaceChildren();materials.replaceChildren();error.textContent='';
+    const mosaic=sceneMosaic(canvas);
     finish.disabled=true;auto.disabled=false;
 
     for(const scene of scenes){
@@ -495,21 +638,21 @@ window.Journal=(()=>{
       function toggle(){
         const previous=placements.get(scene.id);
         if(previous){
-          previous.node.remove();placements.delete(scene.id);
+          mosaic.remove(previous.node);placements.delete(scene.id);
         }else{
           if(placements.size>=30){error.textContent='한 그림에 소재를 최대 30개까지 놓을 수 있어요.';return;}
           const node=make('button','reflection-placement');node.type='button';
           const img=make('img');img.src=scene.image;img.alt='';
           node.append(img);node.setAttribute('aria-label',label+' 위치');
-          const item={source_id:scene.id,node,x:.5,y:.5};
-          placements.set(scene.id,item);canvas.append(node);
+          const item={source_id:scene.id,node,x:.5,y:.5,width:.2,height:.28};
+          placements.set(scene.id,item);mosaic.add(node,item);
           const i=placements.size-1;
           move(.2+(i%4)*.2,.2+(Math.floor(i/4)%4)*.2);
 
           function move(x,y){
             const snap=(n,min,max)=>Math.max(min,Math.min(max,Math.round(n*20)/20));
             item.x=snap(x,.1,.9);item.y=snap(y,.14,.86);
-            node.style.left=item.x*100+'%';node.style.top=item.y*100+'%';
+            mosaic.refresh();
           }
 
           bindCanvasDrag(node,canvas,item,move,.05);

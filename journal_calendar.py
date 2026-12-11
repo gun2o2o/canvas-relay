@@ -7,6 +7,7 @@ from itertools import accumulate
 from math import ceil, sqrt
 
 from PIL import Image, ImageOps
+from motif_composer import GRID
 
 WEEK_SIZE = (1200,800)
 WEEK = 7
@@ -75,8 +76,8 @@ def create_month(c, book, cycle, status):
     key = secrets.token_hex(16)
     c.execute("""INSERT INTO diary_reflections
         (id,book,kind,cycle,first_day,last_day,size,cols,rows,status,run_id,sources)
-        VALUES(?,?,'month',?,?,?,3,24,16,?,?,?)""",
-        (key,book,cycle,min(days),max(days),status,secrets.token_hex(16),json.dumps(list(groups.values()),ensure_ascii=False)))
+        VALUES(?,?,'month',?,?,?,3,?,?,?,?,?)""",
+        (key,book,cycle,min(days),max(days),*GRID,status,secrets.token_hex(16),json.dumps(list(groups.values()),ensure_ascii=False)))
     return key
 
 
@@ -185,8 +186,8 @@ def ensure_week(c,book,cycle,week,turns,legacy=False):
     days=[r['day'] for r in records]
     c.execute("""INSERT INTO diary_reflections(id,book,cycle,week,turns,kind,size,cols,rows,
         first_day,last_day,status,sources,placements,plan,image)
-        VALUES(?,?,?,?,?,'week',3,24,16,?,?,?,'[]',?,?,?)""",
-        (key,*params,min(days),max(days),'ready' if cached else 'layout',json.dumps(items),
+        VALUES(?,?,?,?,?,'week',3,?,?,?,?,?,'[]',?,?,?)""",
+        (key,*params,*GRID,min(days),max(days),'ready' if cached else 'layout',json.dumps(items),
          json.dumps({'title':f'{week}주차 그림'},ensure_ascii=False),cached[0] if cached else None))
     return key
 

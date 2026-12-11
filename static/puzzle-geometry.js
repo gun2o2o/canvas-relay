@@ -1,8 +1,9 @@
 /* Pure geometry shared by the collection, reveal animation and playable puzzle. */
 (function(root){
   'use strict';
+  const paintingSize=Object.freeze({cols:48,rows:32});
   function layout(board){
-    const cols=board.cols||board.size||24,rows=board.rows||board.size||16;
+    const cols=board.cols||board.size||paintingSize.cols,rows=board.rows||board.size||paintingSize.rows;
     return {cols,rows,count:cols*rows,width:900,height:900*rows/cols,step:900/cols};
   }
   function path(index,cols,rows=cols){
@@ -17,6 +18,40 @@
     side(step,0,index>=cols?1:0);side(0,step,index%cols<cols-1?1:0);
     side(-step,0,index<cols*(rows-1)?-1:0);side(0,-step,index%cols>0?-1:0);
     return d+' Z';
+  }
+  function sceneBounds(grid,box,imageRatio){
+    const width=Math.min(box.width*grid.width,box.height*grid.height*imageRatio);
+    const height=width/imageRatio;
+    return {x:box.x*grid.width-width/2,y:box.y*grid.height-height/2,width,height};
+  }
+  // Test painted samples against the same interlocking paths used by the playable puzzle.
+  function paintedTiles(grid,box,mask,insideTile){
+    const {step,cols,rows}=grid,tab=step*.18;
+    const dx=box.width/mask.width,dy=box.height/mask.height;
+    const left=Math.max(0,Math.floor((box.x-tab)/step));
+    const right=Math.min(cols-1,Math.floor((box.x+box.width+tab)/step));
+    const top=Math.max(0,Math.floor((box.y-tab)/step));
+    const bottom=Math.min(rows-1,Math.floor((box.y+box.height+tab)/step));
+    function hasPaint(tile,x,y){
+      const x0=Math.max(0,Math.floor((x-tab-box.x)/dx));
+      const x1=Math.min(mask.width,Math.ceil((x+step+tab-box.x)/dx));
+      const y0=Math.max(0,Math.floor((y-tab-box.y)/dy));
+      const y1=Math.min(mask.height,Math.ceil((y+step+tab-box.y)/dy));
+      for(let v=y0;v<y1;v++){
+        const py=box.y+(v+.5)*dy;
+        for(let u=x0;u<x1;u++){
+          // Keep fine brush strokes and disregard near-invisible noise, as in fragment_image.
+          if(mask.data[4*(v*mask.width+u)+3]>=16 && insideTile(tile,box.x+(u+.5)*dx,py))return true;
+        }
+      }
+      return false;
+    }
+    const tiles=[];
+    for(let row=top;row<=bottom;row++)for(let col=left;col<=right;col++){
+      const tile=row*cols+col;
+      if(hasPaint(tile,col*step,row*step))tiles.push(tile);
+    }
+    return tiles;
   }
   function fragments(pieces){
     return pieces.filter(p=>p.image).flatMap((p,i)=>{
@@ -46,7 +81,21 @@
     return groups;
   }
   function gameKey(board){const g=layout(board);return `story.puzzle.play.${board.id}.${g.cols}x${g.rows}`;}
-  const api={layout,path,fragments,gameKey,assemblyGroups};
+  function validGame(game,count){
+    const indices=list=>Array.isArray(list)&&new Set(list).size===list.length&&
+      list.every(i=>Number.isInteger(i)&&i>=0&&i<count);
+    return !!game&&indices(game.placed)&&indices(game.order)&&game.order.length===count;
+  }
+  function subdivideGame(old){
+    const previousCols=24,previousRows=16;
+    if(!validGame(old,previousCols*previousRows))return null;
+    function children(i){
+      const first=Math.floor(i/previousCols)*2*paintingSize.cols+(i%previousCols)*2;
+      return [first,first+1,first+paintingSize.cols,first+paintingSize.cols+1];
+    }
+    return {placed:old.placed.flatMap(children),order:old.order.flatMap(children)};
+  }
+  const api={paintingSize,validGame,subdivideGame,layout,path,sceneBounds,paintedTiles,fragments,gameKey,assemblyGroups};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.PuzzleGeometry=api;
 })(globalThis);

@@ -55,10 +55,11 @@ async function beginReveal(force=false){
       $('revealCaption').textContent=`${group.label.slice(0,24)} · 조각을 맞추는 중`;
       canvas.dataset.activeGroup=group.id;const batch=[];
       for(const [order,i] of group.tiles.entries()){
-        const svg=puzzleSVG(i,true);svg.setAttribute('viewBox',`0 0 ${g.width} ${g.height}`);svg.classList.add('reveal-piece');svg.dataset.order=i+1;svg.dataset.group=group.id;
-        svg.style.transformOrigin=`${(i%g.cols+.5)/g.cols*100}% ${(Math.floor(i/g.cols)+.5)/g.rows*100}%`;
+        const svg=puzzleSVG(i,true);svg.classList.add('reveal-piece');svg.dataset.order=i+1;svg.dataset.group=group.id;
+        Object.assign(svg.style,{left:(i%g.cols-.2)*100/g.cols+'%',top:(Math.floor(i/g.cols)-.2)*100/g.rows+'%',
+          width:140/g.cols+'%',height:140/g.rows+'%'});
         const outline=svg.lastElementChild;outline.setAttribute('stroke','#fffaf2');outline.setAttribute('stroke-width',String(Math.min(2,g.step/38)));canvas.append(svg);
-        const animation=svg.animate([{opacity:0,transform:'translateY(32px) rotate(-8deg) scale(.92)'},{opacity:1,transform:'translateY(0) rotate(0) scale(1)'}],{duration:420,delay:order*45,easing:'cubic-bezier(.22,.8,.28,1)',fill:'both'});
+        const animation=svg.animate([{opacity:0,transform:'translateY(32px) rotate(-8deg) scale(.92)'},{opacity:1,transform:'translateY(0) rotate(0) scale(1)'}],{duration:420,delay:order*45*Math.min(1,384/g.count),easing:'cubic-bezier(.22,.8,.28,1)',fill:'both'});
         batch.push(animation);revealAnimations.push(animation);
       }
       await Promise.all(batch.map(a=>a.finished));
@@ -73,7 +74,7 @@ async function beginReveal(force=false){
 }
 
 function draw(){
-  if(board.painting){board.cols=24;board.rows=16;}
+  if(board.painting)Object.assign(board,PuzzleGeometry.paintingSize);
   const count=board.pieces.length,g=PuzzleGeometry.layout(board);
   $('finalFrame').style.aspectRatio=`${g.cols} / ${g.rows}`;
   $("count").textContent=board.sourcePeriod?`${board.landmarks.length}개 이야기 · ${count}개 장면`:board.sourceEvent?`${count}개 장면 · ${g.count}조각 퍼즐`:board.legacy?`${g.count}조각 퍼즐`:`${count} / ${board.size**2}`;
@@ -139,7 +140,7 @@ async function gallery(){
   try{const [baskets,works]=await Promise.all([api('/api/baskets'),api('/api/gallery')]);const shared=new Set(baskets.map(b=>b.shared_id));const wall=$("sharedCollection");wall.replaceChildren();
     function entry(title,src,tag,click){const b=document.createElement('button');b.className='gallery-card';if(src){const img=cardArt(src,title);img.className='sample-art';b.append(img);}else{const empty=document.createElement('div');empty.className='empty-basket-thumb';empty.textContent='이야기 바구니';b.append(empty);}const meta=document.createElement('span'),t=document.createElement('strong'),small=document.createElement('small');meta.className='card-meta';t.textContent=title;small.textContent=tag;meta.append(t,small);b.append(meta);b.onclick=click;wall.append(b);}
     for(const b of baskets)entry(b.plan?.title||b.pieces[0]?.title||'이야기 바구니',b.painting||b.pieces.at(-1)?.image,`${b.pieces.length}/${b.size**2} · ${b.status==='ready'?'퍼즐':b.status==='error'?'다시 시도':'바구니'}`,()=>openBasket(b.id));
-    for(const w of works.filter(w=>!shared.has(w.id)))entry(w.title,`/api/gallery/${w.id}/image`,w.filled===w.size**2?(w.cols!==w.rows?`공유 그림 · ${w.cols*w.rows}조각`:'이전 완성작 · 퍼즐'):'이전 캔버스',()=>{if(w.filled<w.size**2){showDetail(w.title,`/api/gallery/${w.id}/image`,'이전 방식으로 만든 캔버스입니다. 새 바구니에서 조각을 모아보세요.');return;}cancelReveal();board={id:w.id,size:w.size,cols:24,rows:16,pieces:Array.from({length:w.size**2},()=>({})),painting:`/api/gallery/${w.id}/image`,plan:{title:w.title},legacy:true,status:'ready'};playing=false;showStudio();});
+    for(const w of works.filter(w=>!shared.has(w.id)))entry(w.title,`/api/gallery/${w.id}/image`,w.filled===w.size**2?(w.cols!==w.rows?`공유 그림 · ${PuzzleGeometry.layout({}).count.toLocaleString('ko-KR')}조각`:'이전 완성작 · 퍼즐'):'이전 캔버스',()=>{if(w.filled<w.size**2){showDetail(w.title,`/api/gallery/${w.id}/image`,'이전 방식으로 만든 캔버스입니다. 새 바구니에서 조각을 모아보세요.');return;}cancelReveal();board={id:w.id,size:w.size,...PuzzleGeometry.paintingSize,pieces:Array.from({length:w.size**2},()=>({})),painting:`/api/gallery/${w.id}/image`,plan:{title:w.title},legacy:true,status:'ready'};playing=false;showStudio();});
     $("galleryCount").textContent=wall.childElementCount+'개';$("galleryStatus").textContent='';await localLegacy();
   }catch(e){$("galleryStatus").textContent=e.message;}finally{loadingGallery=false;}
 }
@@ -154,17 +155,79 @@ function puzzleSVG(index,placed=false,source=board){
   const defs=document.createElementNS(ns,'defs'),clip=document.createElementNS(ns,'clipPath'),path=document.createElementNS(ns,'path');clip.id=id;path.setAttribute('d',piecePath(index,g.cols,g.rows));path.setAttribute('fill','black');clip.append(path);defs.append(clip);svg.append(defs);
   const paper=document.createElementNS(ns,'rect');paper.setAttribute('width',g.width);paper.setAttribute('height',g.height);paper.setAttribute('fill','#fffdf6');paper.setAttribute('clip-path',`url(#${id})`);if(!source.transparent)svg.append(paper);
   const img=document.createElementNS(ns,'image');img.setAttribute('href',source.painting);img.setAttribute('width',g.width);img.setAttribute('height',g.height);img.setAttribute('preserveAspectRatio','xMidYMid meet');img.setAttribute('clip-path',`url(#${id})`);svg.append(img);
-  const outline=path.cloneNode();outline.setAttribute('fill','none');outline.setAttribute('stroke',source.transparent?'none':placed?'#ffffff55':'#ffffff');outline.setAttribute('stroke-width',placed?'1':'3');svg.append(outline);return svg;
+  const outline=path.cloneNode();outline.setAttribute('fill','none');outline.setAttribute('stroke',source.transparent?'none':placed?'#ffffff55':'#ffffff');outline.setAttribute('stroke-width',String(Math.min(1,step/37.5)*(placed?1:3)));svg.append(outline);return svg;
 }
 function gameKey(){return PuzzleGeometry.gameKey(board);}
 function saveGame(){try{localStorage.setItem(gameKey(),JSON.stringify(game));}catch{}}
-function startGame(reset=false){const g=PuzzleGeometry.layout(board),count=g.count;let stored;try{stored=JSON.parse(localStorage.getItem(gameKey())||(g.cols===g.rows?localStorage.getItem('story.puzzle.play.'+board.id):null));}catch{}const valid=stored&&Array.isArray(stored.placed)&&stored.placed.every(i=>Number.isInteger(i)&&i>=0&&i<count)&&new Set(stored.placed).size===stored.placed.length&&Array.isArray(stored.order)&&stored.order.length===count&&new Set(stored.order).size===count&&stored.order.every(i=>Number.isInteger(i)&&i>=0&&i<count);
-  game=!reset&&valid?stored:{placed:[],order:shuffled(Array.from({length:count},(_,i)=>i))};selected=null;playing=true;saveGame();draw();renderPuzzle();}
-function place(slot){if(selected===null){$("puzzleStatus").textContent='아래에서 조각을 먼저 골라 주세요.';return;}if(selected!==slot){$("puzzleStatus").textContent='여기는 아닌 것 같아요. 다른 자리를 골라보세요.';const b=$("puzzleBoard").children[slot];b.classList.remove('wrong');void b.offsetWidth;b.classList.add('wrong');return;}game.placed.push(slot);selected=null;saveGame();renderPuzzle();$("puzzleTray").querySelector('button')?.focus();}
-function renderPuzzle(){const g=PuzzleGeometry.layout(board),n=g.cols,grid=$("puzzleBoard"),tray=$("puzzleTray");grid.replaceChildren();tray.replaceChildren();grid.style.setProperty('--size',n);grid.style.setProperty('--rows',g.rows);grid.style.setProperty('--min-board',`${n*24}px`);grid.style.aspectRatio=`${n} / ${g.rows}`;tray.style.setProperty('--size',Math.min(n,4));
-  for(let i=0;i<g.count;i++){const b=document.createElement('button');b.className='puzzle-slot';b.setAttribute('aria-label',`${Math.floor(i/n)+1}행 ${i%n+1}열${game.placed.includes(i)?' · 맞춘 조각':''}`);if(game.placed.includes(i)){b.classList.add('placed');b.append(puzzleSVG(i,true));b.disabled=true;}else{b.textContent='·';b.onclick=()=>place(i);b.ondragover=e=>e.preventDefault();b.ondrop=e=>{e.preventDefault();if(selected!==null)place(i);};}grid.append(b);}
-  for(const i of game.order.filter(i=>!game.placed.includes(i))){const b=document.createElement('button');b.className='play-piece';b.setAttribute('aria-label',`퍼즐 조각 ${i+1}`);b.setAttribute('aria-pressed',String(selected===i));b.draggable=true;b.append(puzzleSVG(i));b.onclick=()=>{selected=i;renderPuzzle();const active=tray.querySelector('[aria-pressed=true]');active?.focus();};b.ondragstart=e=>{selected=i;e.dataTransfer.setData('text/plain',String(i));e.dataTransfer.effectAllowed='move';};tray.append(b);}
-  const done=game.placed.length===g.count;grid.classList.toggle('solved',done);if(done){const whole=new Image();whole.src=board.painting;whole.alt='완성된 하나의 풍경';whole.className='solved-whole';grid.append(whole);}$("puzzleStatus").textContent=done?'완성! 모든 이야기가 하나로 이어졌어요.':`${game.placed.length} / ${g.count} · ${selected===null?'조각을 끌어 놓거나, 조각을 누른 뒤 자리를 눌러보세요.':'이 조각이 들어갈 자리를 눌러주세요.'}`;
+function startGame(reset=false){
+  const g=PuzzleGeometry.layout(board);
+  let stored;
+  if(!reset){
+    try{
+      stored=JSON.parse(localStorage.getItem(gameKey())||(g.cols===g.rows?localStorage.getItem('story.puzzle.play.'+board.id):null));
+      if(!stored&&g.cols===PuzzleGeometry.paintingSize.cols&&g.rows===PuzzleGeometry.paintingSize.rows){
+        const oldKey=PuzzleGeometry.gameKey({id:board.id,cols:24,rows:16});
+        stored=PuzzleGeometry.subdivideGame(JSON.parse(localStorage.getItem(oldKey)));
+      }
+    }catch{}
+  }
+  game=PuzzleGeometry.validGame(stored,g.count)?stored:{placed:[],order:shuffled(Array.from({length:g.count},(_,i)=>i))};
+  selected=null;playing=true;saveGame();draw();renderPuzzle();
+}
+function selectPiece(i,b){
+  const tray=$('puzzleTray');
+  tray.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false');
+  selected=i;b.setAttribute('aria-pressed','true');updatePuzzleStatus();
+}
+function updatePuzzleStatus(){
+  const done=game.placed.length===game.order.length;
+  $('puzzleStatus').textContent=done?'완성! 모든 이야기가 하나로 이어졌어요.':
+    `${game.placed.length} / ${game.order.length} · ${selected===null?'조각을 끌어 놓거나, 조각을 누른 뒤 자리를 눌러보세요.':'이 조각이 들어갈 자리를 눌러주세요.'}`;
+  const grid=$('puzzleBoard');grid.classList.toggle('solved',done);
+  if(done&&!grid.querySelector('.solved-whole')){
+    const whole=new Image();whole.src=board.painting;whole.alt='완성된 하나의 풍경';whole.className='solved-whole';grid.append(whole);
+  }
+}
+function fillSlot(b,i){
+  b.classList.add('placed');b.replaceChildren(puzzleSVG(i,true));b.disabled=true;
+  b.setAttribute('aria-label',b.getAttribute('aria-label')+' · 맞춘 조각');
+}
+function place(slot){
+  if(selected===null){$('puzzleStatus').textContent='아래에서 조각을 먼저 골라 주세요.';return;}
+  const b=$('puzzleBoard').children[slot];
+  if(selected!==slot){
+    $('puzzleStatus').textContent='여기는 아닌 것 같아요. 다른 자리를 골라보세요.';
+    b.classList.remove('wrong');void b.offsetWidth;b.classList.add('wrong');return;
+  }
+  game.placed.push(slot);selected=null;saveGame();fillSlot(b,slot);
+  const tray=$('puzzleTray');tray.querySelector('[aria-pressed=true]')?.remove();
+  updatePuzzleStatus();tray.querySelector('button')?.focus();
+}
+function renderPuzzle(){
+  const g=PuzzleGeometry.layout(board),grid=$('puzzleBoard'),tray=$('puzzleTray'),placed=new Set(game.placed);
+  grid.replaceChildren();tray.replaceChildren();
+  grid.style.setProperty('--size',g.cols);grid.style.setProperty('--rows',g.rows);
+  grid.style.setProperty('--min-board',Math.min(576,g.cols*24)+'px');
+  grid.style.aspectRatio=`${g.cols} / ${g.rows}`;tray.style.setProperty('--size',Math.min(g.cols,4));
+  for(let i=0;i<g.count;i++){
+    const b=document.createElement('button');b.className='puzzle-slot';
+    b.setAttribute('aria-label',`${Math.floor(i/g.cols)+1}행 ${i%g.cols+1}열`);
+    if(placed.has(i))fillSlot(b,i);
+    else{
+      b.textContent='·';b.onclick=()=>place(i);b.ondragover=e=>e.preventDefault();
+      b.ondrop=e=>{e.preventDefault();if(selected!==null)place(i);};
+    }
+    grid.append(b);
+  }
+  for(const i of game.order){
+    if(placed.has(i))continue;
+    const b=document.createElement('button');b.className='play-piece';b.draggable=true;
+    b.setAttribute('aria-label',`퍼즐 조각 ${i+1}`);b.setAttribute('aria-pressed','false');b.append(puzzleSVG(i));
+    b.onclick=()=>selectPiece(i,b);
+    b.ondragstart=e=>{selectPiece(i,b);e.dataTransfer.setData('text/plain',String(i));e.dataTransfer.effectAllowed='move';};
+    tray.append(b);
+  }
+  updatePuzzleStatus();
 }
 function resize(){const t=$("words");t.style.height='auto';t.style.height=Math.min(t.scrollHeight,110)+'px';}
 function bind(){

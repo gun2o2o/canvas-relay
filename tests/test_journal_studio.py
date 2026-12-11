@@ -222,7 +222,7 @@ class JournalTests(unittest.TestCase):
     def test_landscape_layout_does_not_multiply_image_calls_or_diary_records(self):
         self.confirm(self.add('민수와 공놀이'))
         event=self.snapshot()['events'][0]['id']
-        for cols,rows in [(6,4),(9,6),(12,8),(24,16)]:
+        for cols,rows in [(6,4),(9,6),(12,8),(24,16),(48,32)]:
             with patch.object(ps,'generate',return_value=(self.raw,'')) as generate:
                 body={'first_day':'2026-11-01','last_day':'2026-11-30','event_id':event,
                       'cols':cols,'rows':rows,'request_id':secrets.token_hex(16)}
@@ -239,7 +239,7 @@ class JournalTests(unittest.TestCase):
     def test_layout_validation_default_and_legacy_migration(self):
         fields={'first_day':'2026-11-01','last_day':'2026-11-30','request_id':secrets.token_hex(16)}
         default=js.ReflectionInput(**fields)
-        self.assertEqual((default.cols,default.rows),(24,16))
+        self.assertEqual((default.cols,default.rows),(48,32))
         for invalid in [{'cols':6},{'cols':8,'rows':6},{'cols':999,'rows':4}]:
             response=self.client.post(f'/api/journal/books/{self.book}/reflections',json=fields|invalid)
             self.assertEqual(response.status_code,422)
@@ -294,7 +294,7 @@ class JournalTests(unittest.TestCase):
         self.assertEqual(sheet.getpixel((255,150)),(0,0,255))
 
 
-    def test_motif_alpha_layout_and_384_tile_groups_are_preserved(self):
+    def test_motif_alpha_layout_and_1536_tile_groups_are_preserved(self):
         import io
         from PIL import Image,ImageDraw
         image=Image.new('RGBA',(600,400));ImageDraw.Draw(image).ellipse((50,30,550,370),fill='red');self.raw=js.encode(image)
@@ -305,7 +305,7 @@ class JournalTests(unittest.TestCase):
         result=self.reflection(event_id=event,cols=12,rows=8)
         self.assertEqual(result['status'],'ready')
         groups=result['plan']['assembly_groups'];tiles=[t for g in groups for t in g['tiles']]
-        self.assertEqual(sorted(tiles),list(range(384)))
+        self.assertEqual(sorted(tiles),list(range(1536)))
         self.assertEqual(len([g for g in groups if g['id']!='background']),2)
         self.assertIn(event,result['event_layouts'])
 

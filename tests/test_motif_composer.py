@@ -38,14 +38,14 @@ class MotifTests(unittest.TestCase):
             self.assertTrue(all(g['tiles'] for g in subjects))
             self.assertTrue(all(g['bounds']['width']*g['bounds']['height']<=.4/max(8,count)+.001 for g in subjects))
             self.assertGreaterEqual(sum(n for n,color in result.getcolors(mc.SIZE[0]*mc.SIZE[1]) if color==(0,0,255,255)),mc.SIZE[0]*mc.SIZE[1]*.59)
-            self.assertEqual(sorted(t for g in groups for t in g['tiles']),list(range(384)))
+            self.assertEqual(sorted(t for g in groups for t in g['tiles']),list(range(1536)))
             self.assertEqual(items[0][3]['width'],.8) # Original plan is not mutated.
 
     def test_placement_preserves_pixels_and_assigns_every_tile_once(self):
         source=Image.new('RGBA',(200,200),'red');box={'x':.2,'y':.5,'width':.2,'height':.3}
         result,groups=mc.compose([('a','빨간 소재',source,box)],Image.new('RGBA',mc.SIZE,'blue'))
         self.assertEqual(result.getpixel((307,512)),(255,0,0,255));self.assertEqual(result.getpixel((1500,512)),(0,0,255,255))
-        tiles=[i for group in groups for i in group['tiles']];self.assertEqual(sorted(tiles),list(range(384)))
+        tiles=[i for group in groups for i in group['tiles']];self.assertEqual(sorted(tiles),list(range(1536)))
         self.assertGreater(len(groups[0]['tiles']),0);self.assertEqual(groups[-1]['id'],'background')
 
     def test_outside_box_clamps_without_cropping(self):

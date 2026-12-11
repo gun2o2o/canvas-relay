@@ -22,7 +22,7 @@ const Flow=(()=>{
     {key:'reflect_gather',name:'Memory',role:'기간 기록 모으기',kind:'local',desc:'선택 기간의 확인된 기록만 읽어요. 미완성 이야기 묶음도 포함해요.',steps:[['reflect_gather','기간 · 원문 · 출처 조각 확인']]},
     {key:'reflect_events',name:'Arranger',role:'소재별 위치 설계',kind:'vision',desc:'소재가 여러 개면 AI가 위치와 크기를 정해요. 서버가 원본 소재를 그대로 배치하고 보관해요.',steps:[['reflect_events.layout','소재 위치 · 크기 계획 (하나면 자동 배치)'],['reflect_events.compose','투명 소재 원본 합성 · 결과 보관']]},
     {key:'reflect_plan',name:'Composer',role:'전체 회고 배치',kind:'vision',desc:'모든 이야기 묶음의 상징과 클릭 위치를 계획하고 누락을 검사해요. 사건 하나만 마무리할 때는 서버에서 처리해요.',steps:[['reflect_plan','구도 · 안내 위치 계획 · 묶음 누락 검사']]},
-    {key:'reflect_art',name:'Patcher',role:'배경 생성 · 소재 합성',kind:'image',desc:'AI로 같은 그림체의 배경을 만들고 원본 소재들을 해당 위치에 합성해요. 소재 영역부터 384조각으로 조립해요.',steps:[['reflect_art.background','배경 이미지 생성 요청'],['reflect_art.compose','원본 합성 · 384조각 영역 배정']]},
+    {key:'reflect_art',name:'Patcher',role:'배경 생성 · 소재 합성',kind:'image',desc:'AI로 같은 그림체의 배경을 만들고 원본 소재들을 해당 위치에 합성해요. 소재 영역부터 1,536조각으로 조립해요.',steps:[['reflect_art.background','배경 이미지 생성 요청'],['reflect_art.compose','원본 합성 · 1,536조각 영역 배정']]},
     {key:'reflect_save',name:'Archivist',role:'회고와 출처 저장',kind:'local',desc:'그림의 번호를 누르면 해당 이야기와 원문으로 돌아갈 수 있어요.',steps:[['reflect_save','완성 그림 · 출처 연결 저장']]}
   ];
   const monthTasks=[

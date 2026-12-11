@@ -451,8 +451,8 @@ class ReflectionInput(BaseModel):
     last_day:date
     event_id:str=''
     size:int=Field(default=3,ge=2,le=3)
-    cols:int|None=Field(default=None,ge=2,le=24)
-    rows:int|None=Field(default=None,ge=2,le=16)
+    cols:int|None=Field(default=None,ge=2,le=mc.GRID[0])
+    rows:int|None=Field(default=None,ge=2,le=mc.GRID[1])
     request_id:str=Field(pattern=r'^[a-f0-9]{32}$')
     placements: list[ManualPlacement] | None = Field(default=None, min_length=1, max_length=30)
 
@@ -460,7 +460,7 @@ class ReflectionInput(BaseModel):
     def puzzle_layout(self):
         if self.cols is None and self.rows is None:
             self.cols,self.rows=(self.size,self.size) if 'size' in self.model_fields_set else mc.GRID
-        elif (self.cols,self.rows) not in ((6,4),(9,6),(12,8),(24,16)):
+        elif (self.cols,self.rows) not in ((6,4),(9,6),(12,8),(24,16),mc.GRID):
             raise ValueError('지원하지 않는 퍼즐 크기예요.')
         return self
 

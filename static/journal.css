@@ -38,6 +38,7 @@
 }
 .reflection-canvas {
   position: relative;
+  overflow: hidden;
   aspect-ratio: 3 / 2;
   margin-top: .75rem;
   background: white;
