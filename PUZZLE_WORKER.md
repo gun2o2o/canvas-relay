@@ -8,6 +8,7 @@ For `kind=paint`, inspect `payload.workflow`:
 
 - `puzzle`, phase `piece`: read the fixed `assets/landscape-style.png` and optional
   `bridge.py image ID TOKEN`. Honor payload.transparent_background: true means an isolated painted subject group with actual alpha; false means an opaque picture.
+- For a transparent weekly highlight with `contact_sheet` in `reference_order`, read the numbered references through `bridge.py canvas ID TOKEN`. Use the first scene as the focal moment and paint one new vignette following the prompt.
 - `puzzle`, phase `final`: read fixed style FIRST and `bridge.py canvas ID TOKEN`
   SECOND. When the reference order includes `approved_layout`, keep the transparent subjects’ positions as a guide and return only the continuous opaque scenery underneath them. Otherwise the canvas is a numbered contact sheet of ALL source images, not the old
   painting, and not a target crop. Inspect every piece. Follow the supplied full
@@ -43,7 +44,7 @@ only while the user's worker-resume authorization remains active.
   `bridge.py image ID TOKEN`. Return one landmark per provided event ID, with
   motif, placement, normalized x/y centers and width/height boxes, using the supplied schema.
   Do not omit unfinished event groups or invent closure.
-- For `month_themes`, group the supplied scene IDs into broad threads that recur across the month. Give every scene one group and describe the scenery for each group. Reply with the supplied `MonthPlan` schema.
+- For `month_themes`, group the supplied scene IDs into broad threads that recur across the month. Pick one or two distinct highlights from each of weeks 1–4. List the focal scene first, followed only by related sources from the same week. Repeated themes can span weeks. Leave unselected scenes in the weekly archive. Reply with the supplied `MonthPlan` schema.
 - All planning jobs use `bridge.py reply ID TOKEN`, never `reply-paint`.
 - `motif_layout`: inspect all numbered transparent subject groups. Return exactly one placement per source_id, with x/y center and width/height. Choose meaningful positions and sizes, avoid hiding any source. Return background-only context in setting.
 - `paint` distinguishes transparent confirmed subjects from background-only generation. Never redraw the subjects when asked for a supporting background.

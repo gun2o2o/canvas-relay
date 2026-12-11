@@ -1,3 +1,4 @@
+import json
 import unittest
 from io import BytesIO
 from pathlib import Path
@@ -72,22 +73,24 @@ class CalendarTests(unittest.TestCase):
             self.assertEqual(preview.getpixel((150,132))[3],0)
         blue=BytesIO()
         Image.new('RGB',(300,200),'blue').save(blue,'PNG')
+        self.assertEqual(self.submit(draft,True,new).status_code,409)
+        for n in range(2,8):
+            self.seed(str(n))
+            job=self.finish(str(n))
+            self.assertEqual(bool(job),n==7)
+        pin=next(p for p in work(7)['items'] if p['source_id']=='one-0')
+        self.assertEqual((pin['x'],pin['y']),(.25,.25))
         with patch.object(journal.ps,'generate',return_value=(blue.getvalue(),'배경')) as art:
-            self.submit(draft,True,new).raise_for_status()
+            journal.run_reflection(job,'test')
+        art.assert_called_once()
         self.assertTrue(art.call_args.kwargs['layout_reference'])
         with Image.open(BytesIO(art.call_args.kwargs['sheet'])) as ref:
             self.assertEqual(ref.getpixel((75,50)),(255,0,0,255))
-            self.assertEqual(ref.getpixel((150,132))[3],0)
-        with Image.open(BytesIO(self.image(1,1,1))) as result:
+            self.assertEqual(ref.getpixel((0,0))[3],0)
+        with Image.open(BytesIO(self.image(1,1,7))) as result:
             self.assertEqual(result.convert('RGB').getpixel((75,50)),(255,0,0))
-            self.assertEqual(result.convert('RGB').getpixel((150,132)),(0,0,255))
-        self.seed('two');self.finish('two')
-        self.assertEqual(work(2)['status'],'layout')
-        pin=next(p for p in work(2)['items'] if p['source_id']=='one-0')
-        self.assertEqual((pin['x'],pin['y']),(.25,.25))
+            self.assertEqual(result.convert('RGB').getpixel((0,0)),(0,0,255))
         self.assertEqual(self.submit(work(1),True).status_code,409)
-        with Image.open(BytesIO(self.image(1,1,2))) as fresh:
-            self.assertEqual(fresh.getpixel((0,0))[3],0)
 
     def test_freezes_at_seven_builds_month_at_28_and_reflows_before_closing(self):
         self.seed('unfinished', scenes=2, missing=True)
@@ -108,29 +111,50 @@ class CalendarTests(unittest.TestCase):
                     self.assertEqual(before.getpixel((150,132)),(255,0,0,255))
                     self.assertEqual(after.getpixel((150,132))[3],0)
                     self.assertEqual(before.getpixel((0,0))[3],0)
+            if n in (7,14,21):
+                with patch.object(journal.ps,'generate',return_value=(self.motif,'주간 그림')) as art:
+                    journal.run_reflection(job,'test')
+                art.assert_called_once()
             if n == 7:
                 frozen = self.image(1, 1, 7)
                 self.assertIsNone(self.image(1, 2, 1))
             if n == 27:
                 self.assertIsNone(self.image(1, 0, 28))
             if n == 28:
-                with patch.object(journal, 'infer_month_themes', side_effect=self.plan) as planner, \
-                     patch.object(journal.ps, 'generate', return_value=(self.motif,'풍경')) as art:
+                self.assertIsNone(self.image(1,0,28))
+                with journal.db() as c:self.assertIsNone(calendar.album(c,'A',28)[0]['work'])
+                with patch.object(journal,'infer_month_themes',side_effect=self.plan) as planner, \
+                     patch.object(journal.ps,'generate',return_value=(self.motif,'풍경')) as art:
                     journal.run_reflection(job,'test')
                 planner.assert_called_once()
-                art.assert_not_called()
-                self.assertIsNone(self.image(1,0,28))
-                with journal.db() as c:work=calendar.album(c,'A',28)[0]['work']
-                self.assertEqual(work['status'],'layout')
-                with patch.object(journal.ps,'generate',return_value=(self.motif,'월간 풍경')) as art:
-                    self.submit(work,True).raise_for_status()
-                art.assert_called_once()
+                self.assertEqual(art.call_count,8)  # 1 weekly background, 6 highlights, 1 monthly background
+                highlights=[call for call in art.call_args_list if call.kwargs.get('transparent')]
+                self.assertEqual(len(highlights),6)
+                self.assertTrue(all(call.kwargs['sheet'] for call in highlights))
                 with Image.open(BytesIO(art.call_args.kwargs['sheet'])) as ref:
                     self.assertEqual(ref.getpixel((0,0))[3],0)
-                snapshot = journal.reflection_view(job)
+                with journal.db() as c:
+                    month=calendar.album(c,'A',28)[0]
+                    self.assertTrue(all(w['complete'] for w in month['weeks']))
+                snapshot=journal.reflection_view(month['work']['id'])
                 self.assertEqual(snapshot['status'], 'ready')
                 themes = snapshot['plan']['themes']
-                self.assertEqual(sum(len(t['segments']) for t in themes), 29)
+                self.assertLess(sum(len(t['segments']) for t in themes),29)
+                boxes=month['work']['items']
+                self.assertEqual([sum(p['week']==w for p in boxes) for w in range(1,5)],[1,2,1,2])
+                self.assertEqual({p['source_id'] for p in boxes},
+                                 {h['painting_id'] for t in themes for h in t['highlights']})
+                preview='/api/journal/reflections/'+month['work']['id']+'/themes/'+boxes[0]['source_id']+'/image'
+                self.client.get(preview).raise_for_status()
+                positions=[{k:p[k] for k in ('source_id','x','y')} for p in boxes]
+                positions[0].update(x=.3,y=.5)
+                with patch.object(journal.ps,'generate',return_value=(self.motif,'배경')) as repaint:
+                    self.submit(month['work'],True,positions).raise_for_status()
+                repaint.assert_called_once()
+                self.assertTrue(repaint.call_args.kwargs['layout_reference'])
+                edited=journal.reflection_view(month['work']['id'])
+                self.assertEqual((edited['placements'][0]['x'],edited['placements'][0]['y']),(.3,.5))
+                self.assertEqual(edited['plan']['themes'][0]['segments'],themes[0]['segments'])
                 self.assertIn('1-0', themes[0]['segments'])
                 self.assertIn('27-0', themes[0]['segments'])
                 self.assertNotEqual(themes[0]['region'], themes[1]['region'])
@@ -148,15 +172,80 @@ class CalendarTests(unittest.TestCase):
         self.assertTrue(months[0]['image'])
         self.assertEqual([w['count'] for w in months[1]['weeks']], [1, 0, 0, 0])
 
+    def test_failed_week_blocks_month_until_its_retry_succeeds(self):
+        with patch.object(journal,'infer_month_themes',side_effect=self.plan) as planner:
+            for n in range(1,29):
+                self.seed(str(n))
+                job=self.finish(str(n))
+                if not job:
+                    continue
+                if n==14:
+                    failed=job
+                    with patch.object(journal.ps,'generate',side_effect=RuntimeError('offline')):
+                        journal.run_reflection(job,'test')
+                else:
+                    with patch.object(journal.ps,'generate',return_value=(self.motif,'주간 배경')):
+                        journal.run_reflection(job,'test')
+                self.assertIsNone(self.finish(str(n)))
+            planner.assert_not_called()
+            with journal.db() as c:
+                month=calendar.album(c,'A',28)[0]
+            self.assertEqual([w['complete'] for w in month['weeks']],[True,False,True,True])
+            self.assertIsNone(month['work'])
+            with patch.object(journal.ps,'generate',return_value=(self.motif,'풍경')) as art:
+                self.client.post('/api/journal/reflections/'+failed+'/retry').raise_for_status()
+            self.assertEqual(art.call_count,8)
+            planner.assert_called_once()
+            self.assertTrue(self.image(1,0,28))
+            self.assertEqual(self.client.post('/api/journal/reflections/'+failed+'/retry').status_code,409)
+
     def plan(self, scenes):
         groups = [[],[]]
-        for scene in scenes:
-            n = int(scene['id'].split('-')[0])
-            groups[(n+1)%2].append(scene['id'])
+        for week in range(1,5):
+            for parity in range(1 if week%2 else 2):
+                ids=[s['id'] for s in scenes if s['week']==week and
+                     (int(s['id'].split('-')[0])+1)%2==parity]
+                groups[parity].append(journal.WeekHighlight(week=week,segments=ids))
         return journal.MonthPlan(title='우리의 한 달',setting='호숫가 놀이터',themes=[
-            journal.MonthTheme(title=title,place=place,segments=ids)
-            for ids,title,place in zip(groups,['친구와 논 날','가족과 간 곳'],['잔디밭','호숫가'])
+            journal.MonthTheme(title=title,place=place,highlights=parts)
+            for parts,title,place in zip(groups,['친구와 논 날','가족과 간 곳'],['잔디밭','호숫가'])
         ])
+
+    def test_month_plan_limits_each_week_and_validates_its_sources(self):
+        scenes=[{'id':f'{week}-{item}','week':week} for week in range(1,5) for item in range(3)]
+
+        def plan(groups):
+            return journal.MonthPlan(title='한 달',setting='동네',themes=[
+                journal.MonthTheme(title=f'주제 {i}',place='동네',
+                    highlights=[journal.WeekHighlight(week=w,segments=ids) for w,ids in highlights])
+                for i,highlights in enumerate(groups)])
+
+        first=[(w,[f'{w}-0']) for w in range(1,5)]
+        second=[(w,[f'{w}-1']) for w in range(1,5)]
+        for groups,n in [([first],4),([first,second],8)]:
+            verified=journal.prepare_month_plan(plan(groups),scenes)
+            self.assertEqual(len(calendar.month_items(verified['themes'])),n)
+        for groups in ([first[:-1]], [first,second,[(1,['1-2'])]], [first,[(1,['2-1'])]],
+                       [first,[(2,['2-0'])]], [first+[(1,['1-1'])]]):
+            with self.subTest(groups=groups), self.assertRaises(ValueError):
+                journal.prepare_month_plan(plan(groups),scenes)
+
+    def test_existing_month_keeps_editable_original_scene_layout(self):
+        self.seed('old')
+        theme={'title':'꽃밭','place':'정원','region':[.1,.2,.9,.9],'segments':['old-0']}
+        with journal.db() as c:
+            c.execute("""INSERT INTO diary_reflections(id,book,kind,cycle,first_day,last_day,
+                      size,status,sources,plan,image) VALUES('old-month','A','month',1,'d','d',3,'ready','[]',?,?)""",
+                      (json.dumps({'title':'옛 그림','themes':[theme]}),self.motif))
+        journal.initialize()
+        record=journal.reflection_view('old-month')
+        self.assertEqual([p['source_id'] for p in record['placements']],['old-0'])
+        with patch.object(journal,'infer_month_themes') as planner, \
+             patch.object(journal.ps,'generate',return_value=(self.motif,'배경')) as art:
+            self.submit({'id':record['id'],'layout_revision':0,'items':record['placements']},True).raise_for_status()
+            planner.assert_not_called()
+            art.assert_called_once()
+        self.assertEqual(journal.reflection_view('old-month')['status'],'ready')
 
     def test_preexisting_montage_is_replaced_and_failed_art_can_resume_with_saved_themes(self):
         from fastapi.testclient import TestClient
@@ -170,28 +259,25 @@ class CalendarTests(unittest.TestCase):
             client.post('/api/login',json={'password':'calendar-test'}).raise_for_status()
             def view():
                 return client.get('/api/journal/books/A').json()['months'][0]
-            month = view()
-            self.assertFalse(month['image'])
-            self.assertEqual(month['work']['status'],'queued')
-            self.assertEqual(client.get(calendar.artwork_url('A',1,0,28)).status_code,404)
-            retry = '/api/journal/reflections/'+month['work']['id']+'/retry'
             invalid = journal.MonthPlan(title='한 달',setting='들판',themes=[
-                journal.MonthTheme(title='놀이',place='들판',segments=['1-0','1-0'])])
-            with patch.object(journal,'infer_month_themes',return_value=invalid), patch.object(journal.ps,'generate') as art:
-                client.post(retry).raise_for_status()
-                self.assertEqual(view()['work']['status'],'error')
-                art.assert_not_called()
+                journal.MonthTheme(title='놀이',place='들판',highlights=[journal.WeekHighlight(week=1,segments=['1-0','1-0'])])])
+            with patch.object(journal,'infer_month_themes',return_value=invalid), \
+                 patch.object(journal.ps,'generate',return_value=(self.motif,'주간 배경')) as art:
+                self.assertIsNone(view()['work'])
+                self.assertEqual(art.call_count,4)
+            month=view()
+            self.assertEqual(month['work']['status'],'error')
+            self.assertEqual(client.get(calendar.artwork_url('A',1,0,28)).status_code,404)
+            retry='/api/journal/reflections/'+month['work']['id']+'/retry'
             with patch.object(journal,'infer_month_themes',side_effect=self.plan), \
-                 patch.object(journal.ps,'generate',side_effect=RuntimeError('temporary image failure')):
+                 patch.object(journal.ps,'generate',side_effect=[(self.motif,'첫 그림'),RuntimeError('temporary image failure')]):
                 client.post(retry).raise_for_status()
-                work=view()['work']
-                self.assertEqual(work['status'],'layout')
-                self.submit(work,True).raise_for_status()
                 self.assertEqual(view()['work']['status'],'error')
             journal.initialize()
             with patch.object(journal,'infer_month_themes') as planner, \
-                 patch.object(journal.ps,'generate',return_value=(self.motif,'월간 배경')):
+                 patch.object(journal.ps,'generate',return_value=(self.motif,'월간 배경')) as art:
                 client.post(retry).raise_for_status()
+                self.assertEqual(art.call_count,6)  # 5 remaining highlights + the background
                 planner.assert_not_called()
             month = view()
             self.assertEqual(month['work']['status'],'ready')

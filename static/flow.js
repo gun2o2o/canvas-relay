@@ -16,7 +16,7 @@ const Flow=(()=>{
     {key:'question',name:'Listener',role:'부족한 맥락 질문',kind:'local',desc:'답변하면 Memory → Router로 다시 연결해요. 질문을 건너뛸 수도 있어요.',steps:[['question','질문 저장 · 사용자 답변 기다리기']]},
     {key:'review',name:'Reviewer',role:'이야기 묶음 정리',kind:'local',desc:'일기에서 확인한 내용으로 AI가 제안한 묶음을 저장하고 소재를 그려요.',steps:[['review','묶음과 장면 저장']]},
     {key:'journal_art',name:'Art',role:'투명 소재 그리기',kind:'image',desc:'확인한 내용만 같은 그림체의 투명 소재로 그려요. 크기와 비율에 따라 수십 개 조각으로 나눠요.',steps:[['journal_art','확인한 장면 생성 · 다음 장면 반복'],['journal_art.store','투명 소재 저장 · 크기에 따라 수십 조각 분할']]},
-    {key:'journal_save',name:'Keeper',role:'일기 저장 · 캔버스 배치',kind:'local',desc:'빈 주간 캔버스에 장면을 놓아요. 일기 일곱 편이 한 주가 되고, 네 주가 모이면 한 달의 주제를 찾아요.',steps:[['journal_save','일기 저장 · 주간 배치 · 완성 확인']]}
+    {key:'journal_save',name:'Keeper',role:'일기 저장 · 캔버스 배치',kind:'local',desc:'빈 주간 캔버스에 장면을 놓아요. 일곱 번째 일기를 저장하면 주간 배경을 그리기 시작해요.',steps:[['journal_save','일기 저장 · 주간 배치 · 완성 확인']]}
   ];
   const reflectionTasks=[
     {key:'reflect_gather',name:'Memory',role:'기간 기록 모으기',kind:'local',desc:'선택 기간의 확인된 기록만 읽어요. 미완성 이야기 묶음도 포함해요.',steps:[['reflect_gather','기간 · 원문 · 출처 조각 확인']]},
@@ -27,9 +27,10 @@ const Flow=(()=>{
   ];
   const monthTasks=[
     {key:'reflect_gather',name:'Memory',role:'네 주의 장면 모으기',kind:'local',desc:'이 달에 완성한 일기 28편에서 원본 장면을 가져와요.',steps:[['reflect_gather','이 달에 저장한 장면 확인']]},
-    {key:'month_themes',name:'Composer',role:'큰 주제 찾기',kind:'text',desc:'네 주를 함께 읽고 이어지는 관계나 활동을 찾아요. 모든 장면이 한 번씩 들어갔는지 확인해요.',steps:[['month_themes','주제 묶음 확인 · 배치 계획 저장']]},
-    {key:'month_layout',name:'Arranger',role:'빈 캔버스에 배치',kind:'local',desc:'주제에 맞춰 장면을 놓고 편집을 기다려요.',steps:[['month_layout','초안 배치 저장']]},
-    {key:'month_art',name:'Patcher',role:'주제별 월간 풍경 그리기',kind:'image',desc:'확정된 장면 배치에 맞춰 배경을 그리고 원본을 합쳐요.',steps:[['month_art.background','월간 배경 그리기'],['month_art.compose','주제별 소재 합성']]},
+    {key:'month_themes',name:'Composer',role:'큰 주제 찾기',kind:'text',desc:'네 주에 걸쳐 이어지는 주제를 찾고 주마다 한두 장의 대표 그림을 골라요.',steps:[['month_themes','주제 묶음 확인 · 배치 계획 저장']]},
+    {key:'month_highlights',name:'Art',role:'주간 대표 그림 그리기',kind:'image',desc:'같은 주에 있었던 관련 일기 그림을 참고해 주제마다 한 장면을 새로 그려요.',steps:[['month_highlights.paint','대표 그림 생성 · 저장']]},
+    {key:'month_layout',name:'Arranger',role:'빈 캔버스에 배치',kind:'local',desc:'주제별로 장면을 놓고 그 위치를 배경 그리기 단계에 전달해요.',steps:[['month_layout','초안 배치 저장']]},
+    {key:'month_art',name:'Patcher',role:'주제별 월간 풍경 그리기',kind:'image',desc:'주별 대표 그림의 배치에 맞춰 배경을 그리고 한 풍경으로 합쳐요.',steps:[['month_art.background','월간 배경 그리기'],['month_art.compose','주제별 소재 합성']]},
     {key:'reflect_save',name:'Archivist',role:'월간 그림 저장',kind:'local',desc:'주제별 그림과 퍼즐을 보관해요.',steps:[['reflect_save','한 달 그림 저장']]}
   ];
   const weekTasks=[
@@ -66,7 +67,7 @@ const Flow=(()=>{
       if(activeKey&&activeKey!==previousActive)c.card.open=t.key===activeKey;
       for(const row of c.rows){const e=latest(row.key),state=e?.status||(historyMissing?'unknown':'waiting');row.row.className=state;row.dot.textContent={running:'●',done:'✓',error:'!',waiting:'○',unknown:'·'}[state];row.status.textContent=texts[state];
         if(e&&state==='done'){const start=events.find(v=>v.node===row.key&&v.status==='running');if(start)row.status.textContent=(e.at-start.at<.1?'0.1초 미만':(e.at-start.at).toFixed(1)+'초')+' · 완료';}}
-      if(c.branch)c.branch.textContent=current?.workflow==='month'?'배치 확정 → 배경 생성 ↓':current?.workflow==='journal'?'답변 → 다시 연결 ↺ · 묶음 정리 → 그림 생성 ↓':current?.workflow==='reflection'?(current.placements?'배경과 원본 합성 → 저장 ↓':'각 묶음 그림 → 자유로운 한 장의 회고 ↓'):count<total?`${count} / ${total} 조각 · 부족하면 다음 입력 ↺`:`${count} / ${total} 조각 · 모두 모이면 전체 구도 설계 ↓`;
+      if(c.branch)c.branch.textContent=current?.workflow==='month'?'주별 대표 그림 → 월간 배치 ↓':current?.workflow==='journal'?'답변 → 다시 연결 ↺ · 묶음 정리 → 그림 생성 ↓':current?.workflow==='reflection'?(current.placements?'배경과 원본 합성 → 저장 ↓':'각 묶음 그림 → 자유로운 한 장의 회고 ↓'):count<total?`${count} / ${total} 조각 · 부족하면 다음 입력 ↺`:`${count} / ${total} 조각 · 모두 모이면 전체 구도 설계 ↓`;
     });previousActive=activeKey;
     el('flowAgent').textContent=mode==='chat'?'Codex 요청 모드':mode==='openai'?'OpenAI API 모드':'시연 모드';
     el('flowSummary').textContent=current?.workflow==='week'?'LangGraph · 확정한 배치로 주간 그림 그리기':current?.workflow==='month'?'LangGraph · 주제별 한 달 그림':current?.workflow==='journal'?'LangGraph · 사건을 잇는 일기\n기억 → 분류 → 질문/확인 → 장면 생성':current?.workflow==='reflection'?(current.placements?'LangGraph · 직접 배치한 이야기 그림\n소재 확인 → 확정 배치 → 배경·합성 → 저장':'LangGraph · 사건별 그림에서 기간 회고로\n기간 수집 → 사건별 그림 → 전체 배치 → 통합'):`LangGraph · ${current?.size||3}×${current?.size||3} · ${count}/${total} 조각\n6개 작업 노드 · 생성 단계에서만 AI 호출`;

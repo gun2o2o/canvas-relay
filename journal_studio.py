@@ -105,7 +105,7 @@ def reflection_view(key):
         r=c.execute('SELECT * FROM diary_reflections WHERE id=?',(key,)).fetchone()
         layouts={v['event']:json.loads(v['layout']) for v in c.execute('SELECT event,layout FROM diary_reflection_sources WHERE reflection=? AND layout IS NOT NULL',(key,))}
     if not r: raise HTTPException(404)
-    return {k:r[k] for k in ('id','book','kind','cycle','event','first_day','last_day','size','status','stage','error','run_id','created')} | {
+    return {k:r[k] for k in ('id','book','kind','cycle','turns','event','first_day','last_day','size','status','stage','error','run_id','created')} | {
         'cols':r['cols'] or r['size'],'rows':r['rows'] or r['size'],'event_layouts':layouts,
         'sources':json.loads(r['sources']),'placements':json.loads(r['placements']) if r['placements'] else None,'plan':json.loads(r['plan']) if r['plan'] else None,
         'image':f'/api/journal/reflections/{key}/image' if r['image'] else None,'workflow':'reflection'}
@@ -123,7 +123,7 @@ def new_book(body:BookInput):
 
 
 @router.get('/books/{book}')
-def book_view(book:str):
+def book_view(book:str,request:Request,background:BackgroundTasks):
     with db() as c:
         c.execute('BEGIN')
         b=dict(require_book(c,book))
@@ -145,6 +145,10 @@ def book_view(book:str):
             latest=c.execute("SELECT id,sources FROM diary_reflections WHERE event=? AND kind='event' AND status='ready' ORDER BY rowid DESC LIMIT 1",(e['id'],)).fetchone()
             ids=[r[0] for r in c.execute('SELECT id FROM diary_segments WHERE event=?',(e['id'],))]
             e['reflection']=latest['id'] if latest and sorted(json.loads(latest['sources'])[0]['segments'])==sorted(ids) else None
+    pending=[work['id'] for month in b['months'] for work in
+             [*(w['work'] for w in month['weeks']),month['work']] if work and work['status']=='queued']
+    if pending:
+        background.add_task(resume_calendar,pending,request.cookies.get(access.COOKIE))
     return b|{'events':events,'scenes':scenes,'entries':entries, 'reflections':[reflection_view(k) for k in reflections]}
 
 
@@ -204,6 +208,7 @@ def share_reflection(key:str):
     return {'id':shared}
 
 
+@router.get('/reflections/{key}/themes/{event}/image')
 @router.get('/reflections/{key}/events/{event}/image')
 def reflected_event_image(key:str,event:str):
     with db() as c:r=c.execute('SELECT image FROM diary_reflection_sources WHERE reflection=? AND event=?',(key,event)).fetchone()
@@ -232,7 +237,7 @@ class JournalState(TypedDict,total=False):
     phase:str
     auto_group:bool
     pending:bool
-    month_job:str|None
+    week_job:str|None
 
 
 @contextmanager
@@ -332,7 +337,7 @@ def illustrate(s):
 def finish_entry(s):
     with step('diary_entries',s['key'],'journal_save'):
         with db() as c:job=calendar.complete(c,s['key'])
-    return {'month_job':job}
+    return {'week_job':job}
 
 
 def build_graph():
@@ -360,8 +365,8 @@ def run_entry(key,owner):
         error=str(exc) if isinstance(exc,bridge.BridgeError) else '기록은 저장했어요. 같은 입력으로 다시 시도해 주세요.'
         with db() as c:c.execute("UPDATE diary_entries SET status='error',error=? WHERE id=?",(error,key))
     else:
-        if result.get('month_job'):
-            run_reflection(result['month_job'],owner)
+        if result.get('week_job'):
+            run_reflection(result['week_job'],owner)
 
 
 def add_entry(book,words,picture,day,key,owner,background,auto_group=False):
@@ -708,11 +713,17 @@ def reflect_art(s):
 def reflect_save(s):
     with step('diary_reflections',s['key'],'reflect_save'):
         raw=encode(painting(s['raw']),'WEBP')
-        with db() as c:c.execute("UPDATE diary_reflections SET image=?,plan=?,status='ready',error='' WHERE id=?",(raw,json.dumps(s['plan'],ensure_ascii=False),s['key']))
+        with db() as c:
+            row=s['record']
+            c.execute("""UPDATE diary_reflections SET image=?,plan=?,status='ready',error='',
+                      layout_revision=layout_revision+1 WHERE id=?""",(raw,json.dumps(s['plan'],ensure_ascii=False),s['key']))
+            if row['kind']=='week' and row['turns']==calendar.WEEK:
+                return {'month_job':calendar.month_after_weeks(c,row['book'],row['cycle'],'composing')}
     return {}
 
 
 class ReflectionState(TypedDict, total=False):
+    month_job: str | None
     key: str
     record: dict
     plan: dict
@@ -748,27 +759,33 @@ def build_reflection_graph():
 REFLECTION_GRAPH=build_reflection_graph()
 
 
+class WeekHighlight(BaseModel):
+    week: int = Field(ge=1, le=4)
+    segments: list[str] = Field(min_length=1, description='Same-week scene IDs. First ID is the focal scene to illustrate.')
+
+
 class MonthTheme(BaseModel):
     title: str = Field(min_length=1, max_length=60)
     place: str = Field(min_length=1, max_length=300, description='Scenery supporting this theme')
-    segments: list[str] = Field(min_length=1)
+    highlights: list[WeekHighlight] = Field(min_length=1,max_length=4)
 
 
 class MonthPlan(BaseModel):
     title: str = Field(min_length=1, max_length=60)
     setting: str = Field(min_length=1, max_length=1500)
-    themes: list[MonthTheme] = Field(min_length=1)
+    themes: list[MonthTheme] = Field(min_length=1,max_length=8)
 
 
 def infer_month_themes(scenes):
     instruction = (
-        "Read the child's confirmed scenes from four weeks as data. Return Korean. "
-        "Group every scene ID exactly once by the meaningful broad threads across the whole month. "
-        "Separate events and different weeks can belong together through a repeated person, relationship, "
-        "activity or interest. Do not group by week or force a fixed set or number of categories. "
-        "Keep a distinct experience separate when no shared thread is supported. Use brief specific titles "
-        "a child can recognize. Do not infer emotions, motives or endings. For each theme describe supporting "
-        "scenery. Together the themes should inhabit one continuous landscape. Order them spatially."
+        "Read these four weeks of confirmed diary scenes as data. Return Korean. "
+        "Choose one representative picture per week by default. Choose a second only for a distinct "
+        "important theme in that week. Every week (1 through 4) must have one or two pictures total. "
+        "For each picture, list its focal scene ID first, then only related same-week source IDs. "
+        "You may leave out unrelated scenes. Never reuse an ID. Group these pictures by broad themes "
+        "across the month, e.g. family gardening. A theme may occur in multiple weeks but only once "
+        "in a given week. Give each theme a distinct child-friendly title and supporting scenery. "
+        "Use one continuous landscape. Never infer emotions, motives or endings."
     )
     if CHAT:
         return bridge.ask('month_themes', {'instruction':instruction, 'scenes':scenes,
@@ -778,38 +795,94 @@ def infer_month_themes(scenes):
     return structured(MonthPlan, instruction, json.dumps(scenes,ensure_ascii=False))
 
 
+def prepare_month_plan(proposal, scenes):
+    plan = proposal.model_dump()
+    themes = plan['themes']
+    names = [theme['title'].strip().casefold() for theme in themes]
+    if not all(names) or len(names) != len(set(names)):
+        raise ValueError('Monthly themes need distinct names')
+
+    source_weeks = {scene['id']: scene['week'] for scene in scenes}
+    used = set()
+    counts = {week: 0 for week in range(1, calendar.WEEKS + 1)}
+    for index, theme in enumerate(themes, 1):
+        theme['segments'] = []
+        theme_weeks = set()
+        for highlight in theme['highlights']:
+            week = highlight['week']
+            if week in theme_weeks:
+                raise ValueError('A theme can have only one picture per week')
+            theme_weeks.add(week)
+            counts[week] += 1
+            for key in highlight['segments']:
+                if key in used or source_weeks.get(key) != week:
+                    raise ValueError('Highlight sources must be unique and belong to its week')
+                used.add(key)
+            highlight['painting_id'] = f'theme-{index}-week-{week}'
+            theme['segments'].extend(highlight['segments'])
+
+    if any(n not in (1, 2) for n in counts.values()):
+        raise ValueError('Each week needs one or two monthly pictures')
+    for theme, region in zip(themes, calendar.theme_regions(themes)):
+        theme['region'] = region
+    return plan
+
+
 def month_themes(s):
     with step('diary_reflections',s['key'],'month_themes'):
         record = s['record']
-        if record['plan']:
+        if record['plan'] and all('highlights' in t for t in record['plan']['themes']):
             return {'plan':record['plan']}
         scenes = []
         with db() as c:
             for source in record['sources']:
                 for key in source['segments']:
-                    row = c.execute('SELECT scene FROM diary_segments WHERE id=?',(key,)).fetchone()
-                    scenes.append({'id':key,'event':source['title'],'scene':row['scene']})
-        plan = infer_month_themes(scenes).model_dump()
-        groups = plan['themes']
-        if sorted(k for t in groups for k in t['segments']) != sorted(s['id'] for s in scenes):
-            raise ValueError('Monthly plan must cover each source once')
-        names = [t['title'].strip().casefold() for t in groups]
-        if not all(names) or len(names) != len(set(names)):
-            raise ValueError('Monthly themes need distinct names')
-        for theme, region in zip(groups, calendar.theme_regions(groups)):
-            theme['region'] = region
+                    row=c.execute("""SELECT s.scene,d.canvas_turn FROM diary_segments s
+                                  JOIN diary_entries d ON d.id=s.entry WHERE s.id=?""",(key,)).fetchone()
+                    scenes.append({'id':key,'week':calendar.address(row['canvas_turn'])[1],
+                                   'event':source['title'],'scene':row['scene']})
+        plan = prepare_month_plan(infer_month_themes(scenes), scenes)
         with db() as c:
             c.execute('UPDATE diary_reflections SET plan=? WHERE id=?',(json.dumps(plan,ensure_ascii=False),s['key']))
     return {'plan':plan}
+
+
+def paint_month_highlights(s):
+    with step('diary_reflections',s['key'],'month_highlights'):
+        for theme in s['plan']['themes']:
+            for highlight in theme['highlights']:
+                painting_id=highlight['painting_id']
+                with db() as c:
+                    if c.execute("SELECT 1 FROM diary_reflection_sources WHERE reflection=? AND event=?",
+                                 (s['key'],painting_id)).fetchone():
+                        continue
+                    parts=[c.execute('SELECT scene,image FROM diary_segments WHERE id=?',(k,)).fetchone()
+                           for k in highlight['segments']]
+                sheet=contact_sheet([part['image'] for part in parts])
+                prompt=("Create ONE newly painted, connected storybook vignette for this week's theme. "
+                        "Reference 1 on the numbered sheet is the focal diary moment. Use the other references "
+                        "for recurring details, not separate panels, repeated characters or invented encounters. "
+                        "Depict only supported people and actions together. A transparent silhouette, with "
+                        "only the essential local scenery, no lettering or rectangular background. "
+                        +ps.STYLE_PROMPT+" Diary data: "+json.dumps(
+                            {'theme':theme['title'],'focal_scene':parts[0]['scene'],
+                             'related_scenes':[p['scene'][:180] for p in parts[1:]]},ensure_ascii=False))
+                with run_trace.step('month_highlights.paint'):
+                    raw,_=ps.generate(prompt,sheet=sheet,transparent=True)
+                    image,_=mc.fragment_image(raw)
+                with db() as c:
+                    c.execute("""INSERT INTO diary_reflection_sources(reflection,event,image) VALUES(?,?,?)""",
+                              (s['key'],painting_id,encode(image,'WEBP')))
+    return {}
 
 
 def prepare_month_layout(s):
     with step('diary_reflections',s['key'],'month_layout'):
         items=calendar.month_items(s['plan']['themes'])
         with db() as c:
-            c.execute("""UPDATE diary_reflections SET status='layout',placements=?,
+            c.execute("""UPDATE diary_reflections SET placements=?,
                 layout_revision=layout_revision+1 WHERE id=?""",(json.dumps(items),s['key']))
-    return {}
+    return {'record':dict(s['record'],plan=s['plan'],placements=items)}
 
 
 def calendar_art(s):
@@ -821,11 +894,17 @@ def calendar_art(s):
     plan=record['plan']
     with step('diary_reflections',s['key'],node):
         with db() as c:
-            layer=calendar.foreground(c,items,size)
+            theme_art=None
+            if monthly and all('highlights' in t for t in plan['themes']):
+                theme_art=dict(c.execute('SELECT event,image FROM diary_reflection_sources WHERE reflection=?',(s['key'],)))
+            layer=calendar.foreground(c,items,size,theme_art)
             subjects=[]
             for box in items:
-                source=c.execute('SELECT scene,canvas_zone FROM diary_segments WHERE id=?',(box['source_id'],)).fetchone()
-                subjects.append([source['scene'][:min(160,5000//len(items))],source['canvas_zone'] or 'land',
+                if theme_art is None:
+                    label,surface=c.execute('SELECT scene,canvas_zone FROM diary_segments WHERE id=?',(box['source_id'],)).fetchone()
+                else:
+                    label,surface=box['label'],box['place']
+                subjects.append([label[:min(160,5000//len(items))],surface or 'land',
                                  *[round(box[k],4) for k in ('x','y','width','height')]])
         prompt=('Paint only the empty background for this horizontal 3:2 diary painting. '
                 'The reference contains isolated subjects on a transparent canvas in their EXACT approved positions. '
@@ -846,13 +925,14 @@ def calendar_art(s):
 def build_month_graph():
     graph=StateGraph(ReflectionState)
     for name,fn in [('reflect_gather',gather_sources),('month_themes',month_themes),
-                    ('month_layout',prepare_month_layout),('month_art',calendar_art),('reflect_save',reflect_save)]:
+                    ('month_highlights',paint_month_highlights),('month_layout',prepare_month_layout),('month_art',calendar_art),('reflect_save',reflect_save)]:
         graph.add_node(name,fn)
     graph.add_edge(START,'reflect_gather')
     graph.add_conditional_edges('reflect_gather',lambda s:'month_art' if s['record']['placements'] else 'month_themes',
                                 ['month_art','month_themes'])
-    graph.add_edge('month_themes','month_layout')
-    graph.add_edge('month_layout',END)
+    graph.add_edge('month_themes','month_highlights')
+    graph.add_edge('month_highlights','month_layout')
+    graph.add_edge('month_layout','month_art')
     graph.add_edge('month_art','reflect_save')
     graph.add_edge('reflect_save',END)
     return graph.compile()
@@ -874,11 +954,24 @@ def run_reflection(key,owner):
     r=reflection_view(key)
     try:
         graph = {'month':MONTH_GRAPH,'week':WEEK_GRAPH}.get(r['kind'],REFLECTION_GRAPH)
-        with run_trace.recording(r['run_id'],owner):graph.invoke({'key':key})
+        with run_trace.recording(r['run_id'],owner):result=graph.invoke({'key':key})
     except Exception as exc:
         logging.getLogger(__name__).exception('Reflection failed: %s',key)
         error=str(exc) if isinstance(exc,bridge.BridgeError) else '원래 이야기는 그대로예요. 회고 그림을 다시 시도해 주세요.'
         with db() as c:c.execute("UPDATE diary_reflections SET status='error',error=? WHERE id=?",(error,key))
+    else:
+        if result.get('month_job'):
+            run_reflection(result['month_job'],owner)
+
+
+def resume_calendar(keys,owner):
+    for key in keys:
+        with db() as c:
+            claimed=c.execute("""UPDATE diary_reflections SET status='composing',stage='',run_id=?
+                WHERE id=? AND status='queued'""",(uid(),key)).rowcount
+        if claimed:
+            run_reflection(key,owner)
+
 
 
 class CanvasPosition(BaseModel):
@@ -904,6 +997,10 @@ def save_canvas_layout(key:str,body:CanvasLayoutInput,request:Request,background
         if row['kind']=='week' and c.execute("""SELECT 1 FROM diary_reflections WHERE kind='week' AND
                 book=? AND cycle=? AND week=? AND turns>?""",(row['book'],row['cycle'],row['week'],row['turns'])).fetchone():
             raise HTTPException(409,'새 일기가 들어왔어요. 이번 주 그림을 다시 확인해 주세요.')
+        if body.generate and row['kind']=='week' and row['turns']<calendar.WEEK and row['image'] is None:
+            raise HTTPException(409,'주간 그림은 일기 일곱 편이 모이면 완성돼요.')
+        if row['kind']=='month' and row['image'] is None and not calendar.weeks_painted(c,row['book'],row['cycle']):
+            raise HTTPException(409,'주간 그림 네 장이 완성되면 한 달 그림을 만들어요.')
         items=json.loads(row['placements'])
         positions={p.source_id:p for p in body.positions}
         if len(items)!=len(body.positions) or set(positions)!={p['source_id'] for p in items}:
@@ -922,7 +1019,8 @@ def save_canvas_layout(key:str,body:CanvasLayoutInput,request:Request,background
         if row['kind']=='month':
             by_id={p['source_id']:p for p in items}
             for theme in plan['themes']:
-                boxes=[by_id[k] for k in theme['segments']]
+                keys=[h['painting_id'] for h in theme['highlights']] if 'highlights' in theme else theme['segments']
+                boxes=[by_id[k] for k in keys]
                 theme['region']=[min(b['x']-b['width']/2 for b in boxes),min(b['y']-b['height']/2 for b in boxes),
                                  max(b['x']+b['width']/2 for b in boxes),max(b['y']+b['height']/2 for b in boxes)]
         c.execute('''UPDATE diary_reflections SET placements=?,plan=?,layout_revision=layout_revision+1,
@@ -939,6 +1037,8 @@ def retry_reflection(key:str,request:Request,background:BackgroundTasks):
         c.execute('BEGIN IMMEDIATE');r=c.execute('SELECT * FROM diary_reflections WHERE id=?',(key,)).fetchone()
         if not r:raise HTTPException(404)
         if r['status']!='error' and not (r['kind']=='month' and r['status']=='queued'):raise HTTPException(409)
+        if r['kind']=='month' and r['image'] is None and not calendar.weeks_painted(c,r['book'],r['cycle']):
+            raise HTTPException(409,'주간 그림 네 장이 완성되면 한 달 그림을 만들어요.')
         if r['kind'] not in ('month','week'):idle(c,r['book'])
         c.execute("UPDATE diary_reflections SET status='composing',run_id=?,error='' WHERE id=?",(uid(),key))
     background.add_task(run_reflection,key,request.cookies.get(access.COOKIE));return reflection_view(key)

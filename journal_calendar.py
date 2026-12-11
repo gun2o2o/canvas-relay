@@ -52,17 +52,33 @@ def initialize(c):
             AND placements IS NULL AND plan IS NOT NULL""").fetchall():
         items = month_items(json.loads(r['plan'])['themes'])
         c.execute('UPDATE diary_reflections SET placements=? WHERE id=?',(json.dumps(items),r['id']))
-    # Previously completed cycles can be remade on demand, without charging for a migration.
-    for row in c.execute("""SELECT d.book,d.canvas_turn / ? AS cycle FROM diary_entries d
-            WHERE d.canvas_turn % ?=0 AND NOT EXISTS (SELECT 1 FROM diary_reflections r
-            WHERE r.book=d.book AND r.kind='month' AND r.cycle=d.canvas_turn / ?)""",
-            (MONTH, MONTH, MONTH)).fetchall():
-        create_month(c, row['book'], row['cycle'], 'queued')
+    # An opened notebook resumes old full-week drafts using their saved positions.
+    c.execute("""UPDATE diary_reflections SET status='queued'
+        WHERE kind='week' AND turns=? AND status='layout' AND image IS NULL""",(WEEK,))
+    c.execute("""UPDATE diary_reflections SET status='queued'
+        WHERE kind='month' AND status='layout' AND image IS NULL""")
+    for row in c.execute("""SELECT book,cycle FROM diary_reflections
+            WHERE kind='week' AND turns=? AND image IS NOT NULL GROUP BY book,cycle
+            HAVING COUNT(*)=?""",(WEEK,WEEKS)).fetchall():
+        month_after_weeks(c,row['book'],row['cycle'],'queued')
 
 
-def create_month(c, book, cycle, status):
-    """Freeze source IDs by completion turn, including every segment of each of the 28 entries."""
-    if c.execute("SELECT 1 FROM diary_reflections WHERE book=? AND cycle=? AND kind='month'", (book,cycle)).fetchone():
+def weeks_painted(c, book, cycle):
+    return c.execute("""SELECT COUNT(*) FROM diary_reflections WHERE book=? AND cycle=?
+        AND kind='week' AND turns=? AND image IS NOT NULL""",(book,cycle,WEEK)).fetchone()[0] == WEEKS
+
+
+def month_after_weeks(c, book, cycle, status):
+    """Only four saved, full weekly paintings can release the monthly job."""
+    if not weeks_painted(c, book, cycle):
+        return None
+    previous = c.execute("SELECT id,status FROM diary_reflections WHERE book=? AND cycle=? AND kind='month'",
+                         (book,cycle)).fetchone()
+    if previous:
+        if status=='composing' and previous['status']=='queued':
+            c.execute("UPDATE diary_reflections SET status='composing',run_id=? WHERE id=?",
+                      (secrets.token_hex(16),previous['id']))
+            return previous['id']
         return None
     groups = {}
     days = []
@@ -98,9 +114,9 @@ def artwork_url(book, cycle, week, turns):
 
 
 def album(c, book, last_turn):
-    monthly = {r['cycle']: r for r in c.execute("""SELECT id,cycle,status,run_id,stage,error,plan,placements,layout_revision
+    monthly = {r['cycle']: r for r in c.execute("""SELECT id,cycle,image IS NOT NULL AS painted,status,run_id,stage,error,plan,placements,layout_revision
         FROM diary_reflections WHERE book=? AND kind='month'""", (book,))}
-    weekly = {(r['cycle'],r['week'],r['turns']):r for r in c.execute("""SELECT id,cycle,week,turns,
+    weekly = {(r['cycle'],r['week'],r['turns']):r for r in c.execute("""SELECT id,cycle,week,turns,image IS NOT NULL AS painted,
         status,stage,error,run_id,placements,layout_revision FROM diary_reflections
         WHERE book=? AND kind='week'""",(book,))}
     months = []
@@ -111,14 +127,14 @@ def album(c, book, last_turn):
         for i in range(WEEKS):
             n = max(0, min(WEEK, count - i * WEEK))
             r = weekly.get((cycle,i+1,n))
-            week_info = {'week':i+1,'count':n,'complete':n==WEEK,'work':None,'image':None}
+            week_info = {'week':i+1,'count':n,'complete':bool(n==WEEK and r and r['painted']),'work':None,'image':None}
             if r:
                 week_info['work'] = layout_work(r,'week')
                 week_info['image'] = artwork_url(book,cycle,i+1,n) + f"?v={r['layout_revision']}"
             weeks.append(week_info)
         month = {'cycle':cycle, 'weeks':weeks, 'count':count, 'image':None, 'work':None, 'themes':[]}
         record = monthly.get(cycle)
-        if record:
+        if record and (record['painted'] or all(w['complete'] for w in weeks)):
             month['work'] = layout_work(record,'month')
             if record['plan']:
                 plan = json.loads(record['plan'])
@@ -153,7 +169,7 @@ def cells(n, region, size):
 
 def layout_work(row,kind):
     return {k:row[k] for k in ('id','run_id','stage','status','error','layout_revision')} | {
-        'workflow':kind,'items':json.loads(row['placements'] or '[]')}
+        'workflow':kind,'painted':bool(row['painted']),'items':json.loads(row['placements'] or '[]')}
 
 
 def normalized_items(ids, region, size):
@@ -192,11 +208,12 @@ def ensure_week(c,book,cycle,week,turns,legacy=False):
     return key
 
 
-def foreground(c,items,size):
+def foreground(c,items,size,theme_art=None):
     """The same centered contain geometry as the draggable cutouts in the browser."""
     layer=Image.new('RGBA',size)
     for box in items:
-        raw=c.execute('SELECT image FROM diary_segments WHERE id=?',(box['source_id'],)).fetchone()[0]
+        key=box['source_id']
+        raw=theme_art[key] if theme_art is not None else c.execute('SELECT image FROM diary_segments WHERE id=?',(key,)).fetchone()[0]
         with Image.open(BytesIO(raw)) as image:
             art=ImageOps.contain(image.convert('RGBA'),(max(1,round(box['width']*size[0])),
                                  max(1,round(box['height']*size[1]))),method=Image.Resampling.LANCZOS)
@@ -237,17 +254,19 @@ def complete(c, key):
     book = entry['book']
     turn = entry['canvas_turn'] or assign_turn(c, key, book)
     cycle, week, day = address(turn)
-    ensure_week(c, book, cycle, week, day)
+    weekly = ensure_week(c, book, cycle, week, day)
     c.execute("UPDATE diary_entries SET status='done',error='' WHERE id=?", (key,))
-    if week == WEEKS and day == WEEK:
-        return create_month(c, book, cycle, 'composing')
+    if day == WEEK and entry['canvas_turn'] is None:
+        c.execute("UPDATE diary_reflections SET status='composing',run_id=? WHERE id=?",
+                  (secrets.token_hex(16),weekly))
+        return weekly
 
 
 def theme_regions(themes, area=(.045, .19, .955, .94)):
     """Partition an unbroken landscape by theme size. Divisions guide placement only."""
     if len(themes) == 1:
         return [area]
-    cumulative = list(accumulate(len(t['segments']) for t in themes))
+    cumulative = list(accumulate(len(t.get('highlights',t['segments'])) for t in themes))
     total = cumulative[-1]
     split = min(range(1, len(themes)), key=lambda i: abs(total / 2 - cumulative[i-1]))
     fraction = cumulative[split-1] / total
@@ -262,4 +281,13 @@ def theme_regions(themes, area=(.045, .19, .955, .94)):
 
 
 def month_items(themes):
-    return [item for theme in themes for item in normalized_items(theme['segments'],theme['region'],MONTH_SIZE)]
+    items=[]
+    for theme in themes:
+        if 'highlights' not in theme:  # Existing paintings keep their original editable layout.
+            items.extend(normalized_items(theme['segments'],theme['region'],MONTH_SIZE))
+            continue
+        highlights=theme['highlights']
+        boxes=normalized_items([h['painting_id'] for h in highlights],theme['region'],MONTH_SIZE)
+        for highlight,box in zip(highlights,boxes):
+            items.append(dict(box,week=highlight['week'],label=theme['title'],place=theme['place']))
+    return items
