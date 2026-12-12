@@ -54,12 +54,13 @@ async function beginReveal(force=false){
       if(epoch!==revealEpoch)return;
       $('revealCaption').textContent=`${group.label.slice(0,24)} · 조각을 맞추는 중`;
       canvas.dataset.activeGroup=group.id;const batch=[];
+      const stagger=group.id==='background'?Math.min(45,1900/group.tiles.length):45*Math.min(1,384/g.count);
       for(const [order,i] of group.tiles.entries()){
         const svg=puzzleSVG(i,true);svg.classList.add('reveal-piece');svg.dataset.order=i+1;svg.dataset.group=group.id;
         Object.assign(svg.style,{left:(i%g.cols-.2)*100/g.cols+'%',top:(Math.floor(i/g.cols)-.2)*100/g.rows+'%',
           width:140/g.cols+'%',height:140/g.rows+'%'});
         const outline=svg.lastElementChild;outline.setAttribute('stroke','#fffaf2');outline.setAttribute('stroke-width',String(Math.min(2,g.step/38)));canvas.append(svg);
-        const animation=svg.animate([{opacity:0,transform:'translateY(32px) rotate(-8deg) scale(.92)'},{opacity:1,transform:'translateY(0) rotate(0) scale(1)'}],{duration:420,delay:order*45*Math.min(1,384/g.count),easing:'cubic-bezier(.22,.8,.28,1)',fill:'both'});
+        const animation=svg.animate([{opacity:0,transform:'translateY(32px) rotate(-8deg) scale(.92)'},{opacity:1,transform:'translateY(0) rotate(0) scale(1)'}],{duration:420,delay:order*stagger,easing:'cubic-bezier(.22,.8,.28,1)',fill:'both'});
         batch.push(animation);revealAnimations.push(animation);
       }
       await Promise.all(batch.map(a=>a.finished));

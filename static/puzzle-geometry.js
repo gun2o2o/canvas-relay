@@ -61,6 +61,15 @@
         fragmentKey:`${p.id||p.ordinal||i}:${p.image}:${fragment}`}));
     });
   }
+  // Walk each diagonal from top to bottom, starting at the upper left.
+  function diagonalTiles({cols,rows}){
+    const tiles=[];
+    for(let diagonal=0;diagonal<cols+rows-1;diagonal++){
+      const first=Math.max(0,diagonal-cols+1),last=Math.min(rows-1,diagonal);
+      for(let row=first;row<=last;row++)tiles.push(row*cols+(diagonal-row));
+    }
+    return tiles;
+  }
   function assemblyGroups(board){
     const g=layout(board),used=new Set(),groups=[];
     for(const item of board.plan?.assembly_groups||[]){
@@ -76,7 +85,7 @@
       tiles.sort((a,b)=>Math.hypot(a%g.cols+.5-cx,Math.floor(a/g.cols)+.5-cy)-Math.hypot(b%g.cols+.5-cx,Math.floor(b/g.cols)+.5-cy));
       groups.push({...item,tiles});
     }
-    const rest=Array.from({length:g.count},(_,i)=>i).filter(i=>!used.has(i));
+    const rest=diagonalTiles(g).filter(tile=>!used.has(tile));
     if(rest.length)groups.push({id:'background',label:'주변 풍경',tiles:rest});
     return groups;
   }
@@ -95,7 +104,7 @@
     }
     return {placed:old.placed.flatMap(children),order:old.order.flatMap(children)};
   }
-  const api={paintingSize,validGame,subdivideGame,layout,path,sceneBounds,paintedTiles,fragments,gameKey,assemblyGroups};
+  const api={paintingSize,validGame,subdivideGame,layout,path,sceneBounds,paintedTiles,diagonalTiles,fragments,gameKey,assemblyGroups};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.PuzzleGeometry=api;
 })(globalThis);

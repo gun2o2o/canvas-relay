@@ -35,6 +35,17 @@ assert.equal(G.layout({}).count,1536);
 assert.equal(G.layout({}).step,G.layout({cols:24,rows:16}).step/2);
 
 const grid=G.layout({});
+const small=G.layout({cols:3,rows:2});
+assert.deepEqual(G.diagonalTiles(small),[0,1,3,2,4,5]);
+const groupOrder=tiles=>G.assemblyGroups({...small,plan:{assembly_groups:[{id:'scene',grid_cols:3,grid_rows:2,tiles}]}});
+assert.deepEqual(groupOrder([0,2,5]).at(-1).tiles,[1,3,4]);
+assert.equal(groupOrder([0,1,2,3,4,5]).length,1);
+const wave=G.diagonalTiles(grid);
+assert.equal(wave.length,grid.count);
+assert.equal(new Set(wave).size,wave.length);
+assert.equal(wave[0],0);assert.equal(wave.at(-1),grid.count-1);
+const diagonal=i=>Math.floor(i/grid.cols)+i%grid.cols;
+assert.ok(wave.every((tile,i)=>!i||diagonal(tile)>=diagonal(wave[i-1])));
 const box=G.sceneBounds(grid,{x:.5,y:.5,width:.3,height:.25},2);
 assert.deepEqual(box,{x:315,y:232.5,width:270,height:135});
 const squareCell=(tile,x,y)=>x>=0&&y>=0&&x<grid.width&&y<grid.height&&
