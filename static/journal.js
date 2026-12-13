@@ -45,7 +45,7 @@ window.Journal=(()=>{
     if(!data.events.length)wall.append(make('p','journal-empty','첫 일기를 쓰면 나만의 이야기 묶음이 생겨요.'));
     for(const e of data.events){const card=btn('',()=>openEvent(e.id),'event-card');const r=data.reflections.find(r=>r.id===e.reflection);if(r?.image){const img=make('img');img.src=r.image;img.alt=e.title;card.append(img);}else card.append(make('span','event-symbol','◌'));card.append(make('strong','',e.title),make('span','',`${e.count}개 기록 · ${e.reflection?'그림으로 돌아봤어요':'이어지는 중'}`),make('small','',`${e.first_day||''} — ${e.last_day||''}`));wall.append(card);}
     renderReflections();syncEventDetail();renderBasket(active);
-    if(completedPreview){const ref=completedPreview;completedPreview=null;queueMicrotask(()=>ref.kind==='event'?playEvent(ref):viewReflection(ref));}
+    if(completedPreview){const ref=completedPreview;completedPreview=null;queueMicrotask(()=>ref.kind==='event'?viewEventPainting(ref):viewReflection(ref));}
   }
   const calendarPanel=make('section','diary-calendar');
   calendarPanel.setAttribute('aria-label','일기 캔버스');
@@ -56,12 +56,6 @@ window.Journal=(()=>{
     renderCalendar(reveal);
     const m=data.months[cycle-1],work=view==='week'?m.weeks[week-1].work:m.work;
     if(work&&!running()&&!activeCalendar())trace(work);
-  }
-  function openCalendarPuzzle(title,image,work){
-    cancelReveal();
-    board={id:'calendar-'+image,size:3,cols:diaryGrid.cols,rows:diaryGrid.rows,pieces:[],painting:image,
-      plan:{title},legacy:true,sourceCalendar:true,status:'ready',workflow:work?.workflow||'journal',run_id:work?.run_id,stage:work?.stage};
-    revealSeen.add(board.id);playing=false;game=null;resetFile();message();showStudio();startGame();
   }
   const layoutEdits=new Map();
   let editingFinished=null;
@@ -397,7 +391,7 @@ window.Journal=(()=>{
       if(work?.items.length&&(['layout','error'].includes(work.status)||(work.status==='ready'&&editingFinished===work.id))){
         renderLayout(work);
       }else if(month.image){
-        const art=btn('',()=>showDetail(month.title,month.image),'calendar-painting month-painting');
+        const art=btn('',()=>showDetail(month.title,month.image,'',true),'calendar-painting month-painting');
         art.setAttribute('aria-label','한 달 그림 크게 보기');
         finishedPicture(art,month.image,month.title,work,reveal?waitingCanvas(work):previous);
         const marker=make('span','month-area');marker.hidden=true;art.append(marker);
@@ -436,8 +430,7 @@ window.Journal=(()=>{
             marker.hidden=false;
           };
         }
-        const actions=make('footer');actions.append(btn('배치 다시 편집',()=>editFinished(work),'calendar-link'),make('span','',month.themes.length+'개 주제'),
-          btn('퍼즐 맞추기',()=>openCalendarPuzzle(month.title,month.image,work),'action'));
+        const actions=make('footer');actions.append(btn('배치 다시 편집',()=>editFinished(work),'calendar-link'),make('span','',month.themes.length+'개 주제'));
         calendarPanel.append(actions,themes);
       }else if(work){
         const status=make('p','month-status');
@@ -473,14 +466,13 @@ window.Journal=(()=>{
       }else if(work.status!=='ready'||editingFinished===work.id){
         renderLayout(work,week.count===7||work.painted);
       }else{
-        const painting=btn('',()=>showDetail(title,week.image),'calendar-painting');
+        const painting=btn('',()=>showDetail(title,week.image,'',true),'calendar-painting');
         painting.setAttribute('aria-label',title+' 크게 보기');
         const finished=finishedPicture(painting,week.image,title,work,previous);
         if(showMonthAfterWeek)finished.then(()=>{
           if(calendarPanel.contains(painting)&&screen==='journal')selectCalendar('month',month.cycle,week.week,true);
         });
         const actions=make('footer');actions.append(btn('배치 다시 편집',()=>editFinished(work),'calendar-link'));
-        if(week.complete)actions.append(btn('퍼즐 맞추기',()=>openCalendarPuzzle(title,week.image,work),'action'));
         calendarPanel.append(painting,actions);
       }
     }
@@ -558,10 +550,11 @@ window.Journal=(()=>{
   function reflectionTurn(ref){
     const article=make('article','chat-turn');
     if(ref.status==='ready'){
-      const open=()=>ref.kind==='event'?playEvent(ref):viewReflection(ref);
+      const open=()=>ref.kind==='event'?viewEventPainting(ref):viewReflection(ref);
       const picture=btn('',open,'chat-painting');
+      picture.setAttribute('aria-label',ref.plan.title+' 크게 보기');
       picture.append(cardArt(ref.image,ref.plan.title));
-      article.append(make('p','chat-reply','이야기를 한 그림에 모았어.'),picture,btn('퍼즐 열기',open,'text-action'));
+      article.append(make('p','chat-reply','이야기를 한 그림에 모았어.'),picture);
     }else if(ref.status==='error'){
       article.append(make('p','bad',ref.error),btn('다시 시도',()=>action(()=>api('/api/journal/reflections/'+ref.id+'/retry',{method:'POST'})),'text-action'));
     }else article.append(make('p','chat-working','이야기를 한 그림으로 모으고 있어…'));
@@ -620,7 +613,7 @@ window.Journal=(()=>{
     const d=selectedEvent;if(!d?.event)return;
     const current=data.events.find(e=>e.id===d.id);
     d.ready=d.sourceReflection?{...d.sourceReflection,id:d.sourceReflection.id+'-'+d.id,event:d.id,image:'/api/journal/reflections/'+d.sourceReflection.id+'/events/'+d.id+'/image',sources:[d.source],plan:{title:d.source.title,assembly_groups:d.sourceReflection.event_layouts?.[d.id]?.groups}}:data.reflections.find(r=>r.id===current?.reflection);
-    d.play.hidden=!d.ready;
+    d.viewButton.hidden=!d.ready;
     d.finish.textContent=d.ready?'다시 그림으로 돌아보기':'지금까지의 이야기로 그림 만들기';
     const stale=!d.sourceReflection&&d.signature!==eventSignature(current);
     d.finish.disabled=!!(busy||running()||d.loading||stale||!current?.count||current.illustrated!==current.count||d.event.records.some(r=>!r.image));
@@ -647,7 +640,7 @@ window.Journal=(()=>{
       const top=make('div','journal-section-title');top.append(make('h2','',event.title),btn('닫기',()=>{box.hidden=true;selectedEvent=null;}));
       box.append(top,make('p','journal-hint',sourceReflection?'이 그림을 만들 당시의 기록이에요. 이후에 쓴 일기는 여기에 섞이지 않아요.':'날짜가 떨어져 있어도 같은 이야기로 이어져요. 한 개의 기록으로도 그림을 만들고, 나중에 다시 이어 쓸 수 있어요.'));
       const controls=make('div','event-actions');
-      d.play=btn(sourceReflection?'이때의 그림과 퍼즐 보기':'그림과 퍼즐 보기',()=>{if(d.ready)playEvent(d.ready,d.event);});controls.append(d.play);
+      d.viewButton=btn(sourceReflection?'이때의 그림 보기':'그림 보기',()=>{if(d.ready)viewEventPainting(d.ready,d.event);});controls.append(d.viewButton);
       if(sourceReflection)controls.append(btn('이 묶음의 모든 기록 보기',()=>openEvent(id)));
       d.finish=btn('지금까지의 이야기로 그림 만들기',()=>openReflectionLayout({event_id:id,first_day:d.event.records[0].day,last_day:d.event.records.at(-1).day}));
       if(!sourceReflection)controls.append(d.finish,btn('이 이야기 이어 쓰기',()=>{showLibrary(false);setReply(null);$('diaryWords').placeholder=`${event.title}에서 새롭게 있었던 일을 들려주세요. 이어진 일이 없어도 괜찮아요.`;$('diaryForm').scrollIntoView({block:'center'});$('diaryWords').focus();}));
@@ -677,18 +670,18 @@ window.Journal=(()=>{
     basketUI.caption.textContent=casting?'마법을 부리는 중':active?.status==='drawing'?`장면을 그리고 있어요 · ${count}조각 모임`:`${basketUI.pieces.length}개 소재 · ${count}조각`;
   }
   async function createReflection(fields){const r=await api('/api/journal/books/'+book+'/reflections',json({...fields,...PuzzleGeometry.paintingSize,request_id:uid()}));lastJob=r.id;note('이야기들을 한 장으로 돌아보고 있어요.');return r;}
-  async function playEvent(ref,event){
+  async function viewEventPainting(ref,event){
     try{
       const original=event||await api('/api/journal/events/'+ref.event),source=ref.sources.find(s=>s.event===ref.event);
       const chosen={...original,records:original.records.filter(r=>source.segments.includes(r.id))};cancelReveal();
       board={id:'journal-'+ref.id,size:ref.size,...PuzzleGeometry.paintingSize,pieces:chosen.records.filter(r=>r.image).map(r=>({id:r.id,words:r.scene,title:chosen.title,day:r.day,image:r.image,fragment_layout:r.fragment_layout})),painting:ref.image,plan:ref.plan,legacy:true,sourceEvent:true,status:'ready',workflow:'reflection',kind:'event',run_id:ref.run_id};
-      playing=false;game=null;resetFile();message();showStudio();
+      resetFile();message();showStudio();
     }catch(e){note(e.message,true);}
   }
   function viewReflection(ref){
     cancelReveal();const ids=new Set(ref.sources.flatMap(s=>s.segments));
     board={id:'journal-'+ref.id,size:ref.size,...PuzzleGeometry.paintingSize,pieces:(data.scenes||[]).filter(p=>ids.has(p.id)),painting:ref.image,plan:ref.plan,legacy:true,sourcePeriod:true,status:'ready',workflow:'reflection',kind:'period',placements:ref.placements,run_id:ref.run_id,landmarks:ref.plan.landmarks,reflection:ref};
-    playing=false;game=null;resetFile();message();showStudio();
+    resetFile();message();showStudio();
   }
   async function showSource(ref,event){await show();await openEvent(event,ref);}
   function renderReflections(){
@@ -699,8 +692,8 @@ window.Journal=(()=>{
       if(r.status==='error')section.append(make('p','bad',r.error),btn('다시 시도',()=>action(()=>api('/api/journal/reflections/'+r.id+'/retry',{method:'POST'}))));
       else if(r.status!=='ready')section.append(make('p','journal-progress','그림을 만드는 중…'));
       else{
-        const open=()=>r.kind==='event'?playEvent(r):viewReflection(r),art=btn('',open,'painting-preview'),img=make('img');img.src=r.image;img.alt=r.plan.title;art.setAttribute('aria-label',r.plan.title+' 크게 보기');art.append(img);section.append(art);
-        const actions=make('div','reflection-actions');actions.append(btn(`그림 열기 · ${diaryGrid.count.toLocaleString('ko-KR')}조각`,open,'primary'));
+        const open=()=>r.kind==='event'?viewEventPainting(r):viewReflection(r),art=btn('',open,'painting-preview'),img=make('img');img.src=r.image;img.alt=r.plan.title;art.setAttribute('aria-label',r.plan.title+' 크게 보기');art.append(img);section.append(art);
+        const actions=make('div','reflection-actions');actions.append(btn('그림 열기',open,'primary'));
         const more=make('details','quiet-details');more.append(make('summary','','이야기 · 공유'),make('p','journal-hint',`${r.first_day} — ${r.last_day}`));
         r.sources.forEach(source=>more.append(btn(source.title,()=>openEvent(source.event,r))));
         more.append(btn('그림만 갤러리에 공유',()=>action(async()=>{await api('/api/journal/reflections/'+r.id+'/share',{method:'POST'});note('그림을 갤러리에 공유했어요.');})));

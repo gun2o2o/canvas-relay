@@ -22,9 +22,8 @@ for(const [cols,rows] of [[2,2],[3,3],[24,16],[48,32]]){
 const fragments=G.fragments([{id:'a',image:'/a'},{id:'b',image:'/b'},{id:'pending'}]);
 assert.equal(fragments.length,72);assert.equal(new Set(fragments.map(p=>p.fragmentKey)).size,72);
 assert.deepEqual(fragments.filter(p=>p.id==='a').map(p=>p.fragment),Array.from({length:36},(_,i)=>i));
-assert.notEqual(G.gameKey({id:'same',cols:6,rows:4}),G.gameKey({id:'same',cols:9,rows:6}));
 assert.equal(G.layout({size:3}).count,9);
-console.log('Puzzle geometry: matching edges, legacy layouts, 1536 pieces, fragment coverage and saved-game isolation passed.');
+
 
 const adaptive=G.fragments([{id:'cutout',image:'/a',fragment_layout:{cols:8,rows:4,indices:[0,1,9,17,25]}}]);
 assert.equal(adaptive.length,5);assert.equal(adaptive[0].fragmentCols,8);assert.equal(adaptive[0].fragmentRows,4);
@@ -72,12 +71,6 @@ assert.deepEqual([...expanded[0].tiles].sort((a,b)=>a-b),[152,153,154,155,176,17
 assert.equal(expanded.flatMap(g=>g.tiles).length,384);assert.equal(new Set(expanded.flatMap(g=>g.tiles)).size,384);
 const native=G.assemblyGroups({cols:24,rows:16,plan:{assembly_groups:[{id:'new',label:'새 소재',grid_cols:24,grid_rows:16,tiles:[152,153,176,177]}]}});
 assert.equal(native[0].tiles.length,4);assert.equal(native.flatMap(g=>g.tiles).length,384);
-assert.notEqual(G.gameKey({id:'same',cols:24,rows:16}),G.gameKey({id:'same',cols:12,rows:8}));
-
-const previous={placed:[0,25,383],order:Array.from({length:384},(_,i)=>383-i)};
-const finer=G.subdivideGame(previous);
-assert.deepEqual(finer.placed,[0,1,48,49,98,99,146,147,1486,1487,1534,1535]);
-assert.equal(G.validGame(finer,1536),true);
-assert.equal(G.subdivideGame({placed:[384],order:previous.order}),null);
 const resized=G.assemblyGroups({...G.paintingSize,plan:{assembly_groups:[{id:'tree',grid_cols:24,grid_rows:16,tiles:[25]}]}});
 assert.deepEqual(resized[0].tiles.sort((a,b)=>a-b),[98,99,146,147]);
+console.log('Puzzle geometry: matching edges, scene contours, fragment coverage and 1536-tile diagonal assembly passed.');

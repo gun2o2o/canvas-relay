@@ -1,4 +1,4 @@
-"""Independent motifs → one planned painting → a playable puzzle.
+"""Independent motifs → one planned painting with an automatic reveal.
 
 SQLite owns progress; a browser can disconnect without losing a generation.
 Only a successful piece commit advances the count. Final retries reuse all pieces.

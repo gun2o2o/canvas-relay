@@ -1,4 +1,4 @@
-/* Pure geometry shared by the collection, reveal animation and playable puzzle. */
+/* Pure geometry shared by the collection, diary canvas and reveal animation. */
 (function(root){
   'use strict';
   const paintingSize=Object.freeze({cols:48,rows:32});
@@ -24,7 +24,7 @@
     const height=width/imageRatio;
     return {x:box.x*grid.width-width/2,y:box.y*grid.height-height/2,width,height};
   }
-  // Test painted samples against the same interlocking paths used by the playable puzzle.
+  // Test painted samples against the same interlocking paths used by the reveal animation.
   function paintedTiles(grid,box,mask,insideTile){
     const {step,cols,rows}=grid,tab=step*.18;
     const dx=box.width/mask.width,dy=box.height/mask.height;
@@ -89,22 +89,7 @@
     if(rest.length)groups.push({id:'background',label:'주변 풍경',tiles:rest});
     return groups;
   }
-  function gameKey(board){const g=layout(board);return `story.puzzle.play.${board.id}.${g.cols}x${g.rows}`;}
-  function validGame(game,count){
-    const indices=list=>Array.isArray(list)&&new Set(list).size===list.length&&
-      list.every(i=>Number.isInteger(i)&&i>=0&&i<count);
-    return !!game&&indices(game.placed)&&indices(game.order)&&game.order.length===count;
-  }
-  function subdivideGame(old){
-    const previousCols=24,previousRows=16;
-    if(!validGame(old,previousCols*previousRows))return null;
-    function children(i){
-      const first=Math.floor(i/previousCols)*2*paintingSize.cols+(i%previousCols)*2;
-      return [first,first+1,first+paintingSize.cols,first+paintingSize.cols+1];
-    }
-    return {placed:old.placed.flatMap(children),order:old.order.flatMap(children)};
-  }
-  const api={paintingSize,validGame,subdivideGame,layout,path,sceneBounds,paintedTiles,diagonalTiles,fragments,gameKey,assemblyGroups};
+  const api={paintingSize,layout,path,sceneBounds,paintedTiles,diagonalTiles,fragments,assemblyGroups};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.PuzzleGeometry=api;
 })(globalThis);

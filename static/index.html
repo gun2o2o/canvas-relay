@@ -107,16 +107,19 @@
         <div id="revealCanvas" class="reveal-canvas"></div>
         <button id="skipReveal" class="action">완성 그림 바로 보기</button>
       </section>
-      <section id="finished" hidden aria-label="완성 그림과 퍼즐">
-        <div class="puzzle-toolbar"><button id="returnJournal" class="action" hidden>이야기로 돌아가기</button><button id="replayReveal" class="quiet-button">조립 다시 보기</button><button id="play" class="action">퍼즐 맞추기</button><button id="peek" class="action" hidden>완성 그림 보기</button><button id="shuffle" class="action" hidden>다시 섞기</button><button id="showPieces" class="quiet-button">소재 보기</button></div>
+      <section id="finished" hidden aria-label="완성 그림">
+        <div class="painting-toolbar">
+          <button id="returnJournal" class="action" hidden>이야기로 돌아가기</button>
+          <button id="replayReveal" class="quiet-button">조립 다시 보기</button>
+          <button id="showPieces" class="quiet-button">소재 보기</button>
+        </div>
         <div id="finalFrame" class="painting-frame"><img id="finalArt" class="final-art" alt="모든 이야기를 합쳐 그린 풍경"><div id="finalMarkers"></div></div>
-        <div id="puzzleGame" hidden><p id="puzzleStatus" role="status"></p><div class="puzzle-viewport"><div id="puzzleBoard" class="puzzle-board" aria-label="퍼즐 놓을 자리"></div></div><div id="puzzleTray" class="puzzle-tray" aria-label="맞출 퍼즐 조각"></div></div>
         <details id="compositionDetails"><summary>이야기들이 어디에 담겼을까요?</summary><ol id="placements"></ol></details>
       </section>
 
     </section>
   </section>
-  <section id="gallery" hidden aria-label="공유 갤러리"><div class="gallery-heading"><h1>공유 갤러리</h1><span class="count" id="galleryCount"></span></div><p class="gallery-note">바구니를 열어 이야기를 더하거나, 완성된 그림으로 퍼즐을 맞춰 보세요.</p><p id="galleryStatus" role="status"></p><div id="sharedCollection" class="collection-grid"></div><h2 id="mineTitle" hidden>이 기기의 캔버스</h2><div id="collection" class="collection-grid"></div></section>
+  <section id="gallery" hidden aria-label="공유 갤러리"><div class="gallery-heading"><h1>공유 갤러리</h1><span class="count" id="galleryCount"></span></div><p class="gallery-note">바구니에 이야기를 더하거나 완성된 그림을 감상해 보세요.</p><p id="galleryStatus" role="status"></p><div id="sharedCollection" class="collection-grid"></div><h2 id="mineTitle" hidden>이 기기의 캔버스</h2><div id="collection" class="collection-grid"></div></section>
 </main>
 <dialog id="reflectionLayout" aria-labelledby="reflectionLayoutTitle">
   <div class="detail-top"><strong id="reflectionLayoutTitle">이야기 그림 배치</strong><button id="closeReflectionLayout" type="button" aria-label="배치 닫기">×</button></div>
@@ -127,5 +130,5 @@
   <div class="reflection-layout-actions"><button id="autoReflection" type="button">자동 배치로 완성</button><button id="finishReflectionLayout" type="button" class="primary" disabled>이 배치로 완성</button></div>
 </dialog>
 <dialog id="pieceDialog"><div class="detail-top"><strong>모아둔 이야기 조각</strong><button id="closePieces" aria-label="조각 바구니 닫기">×</button></div><div id="spread" class="piece-spread"></div></dialog>
-<dialog id="detail"><div class="detail-top"><strong id="detailTitle"></strong><button id="dismiss" aria-label="닫기"><svg><use href="#close"/></svg></button></div><img id="detailArt" alt=""><p id="detailWords"></p></dialog>
+<dialog id="detail"><div class="detail-top"><strong id="detailTitle"></strong><button id="saveDetail" hidden aria-label="그림 PNG 저장" title="그림 PNG 저장"><svg><use href="#save"/></svg></button><button id="dismiss" aria-label="닫기"><svg><use href="#close"/></svg></button></div><img id="detailArt" alt=""><p id="detailWords"></p></dialog>
 </body></html>
