@@ -16,6 +16,40 @@
 
 시연용 일기 27편을 미리 채운 기록장에 28번째 일기를 입력합니다. 튤립을 심은 장면과 월간 배경을 새로 생성하고, 꽃밭 주제에서 원래 일기를 확인합니다. 생성 대기는 단계당 2초로 편집했습니다.
 
+## 복셀 월드
+
+[실행 그래프 · Mermaid](VOXEL_LANGGRAPH.md) · [대화형 그래프 · HTML](voxel-langgraph.html) · [발표용 그래프 · SVG](output/playwright/voxel-langgraph.svg)
+
+| 시연 영상 | 확인할 동작 | 길이 |
+| --- | --- | --- |
+| [01 · 주간 그림의 타입 B와 C 비교](output/playwright/voxel-01-weekly-bc.mp4) | 같은 그림에서 사람들의 걸음과 달리기를 보며 복셀 크기를 비교합니다. | 4.67초 |
+| [02 · 동물의 움직임](output/playwright/voxel-02-animal-motion.mp4) | 강아지가 냄새를 맡고, 새가 날고, 오리가 물 위를 이동합니다. | 5.43초 |
+
+대화형 그래프는 HTML 파일을 내려받아 브라우저로 엽니다. 생물 유무와 캐시 적중에 따른 경로를 선택하고, 노드를 눌러 담당 함수와 처리 내용을 확인할 수 있습니다.
+
+`/#voxel` 탭의 **그림 고르기**에서 현재 기록장의 장면, 주간·월간 그림, 회고 그림과 공유 갤러리 작품을 선택할 수 있습니다. WebGL 2를 지원하는 브라우저에서 드래그로 시점을 돌리고 휠 또는 두 손가락으로 확대합니다. 맑음·비·밤 전환과 일시 정지도 가능합니다.
+
+같은 그림을 열고 왼쪽 아래의 **타입 A / 타입 B / 타입 C**를 누르면 AI 분석 결과를 다시 사용하고 현재 시점을 유지합니다. **360°**를 누르면 자동으로 회전합니다. 한 번 더 누르거나 화면을 드래그하면 자동 회전이 멈춥니다. 왼쪽 위 썸네일은 원본을 엽니다. 우측 메뉴에서 원본 읽기, AI 분석, 복셀 구성 단계를 확인할 수 있습니다.
+
+| 모드 | 표현 방식 |
+| --- | --- |
+| [타입 A](http://127.0.0.1:8765/?voxel=A#voxel) | 기존 방식입니다. 그림의 색과 상대 깊이를 따라 블록을 쌓아 원본 구도에 가깝게 보여 줍니다. |
+| [타입 B](http://127.0.0.1:8765/?voxel=B#voxel) | 물체마다 큰 블록으로 독립적인 입체 모형을 만듭니다. |
+| [타입 C](http://127.0.0.1:8765/?voxel=C#voxel) | 기본 모드입니다. 색을 읽는 해상도를 가로와 세로 각각 3배로 높이고, 머리카락·옷·날개·잎·물결을 더 작은 블록으로 표현합니다. |
+
+B와 C는 같은 물체 위치와 이동 경로를 사용합니다. 두 타입을 바꿔도 재생 시간이 이어집니다. 동작을 일시 정지한 뒤 시점을 돌리면 같은 자세에서 모형의 차이를 볼 수 있습니다. 팀원끼리 비교할 때는 **그림 고르기 → 공유 갤러리**에서 같은 그림을 선택합니다. 각 링크는 해당 기기의 최근 기록장이나 갤러리에서 그림을 자동으로 고릅니다.
+
+### 복셀 월드의 실행 흐름
+
+1. **World Builder**가 원본 그림을 읽습니다. [Depth Anything V2 Small](https://huggingface.co/onnx-community/depth-anything-v2-small)로 상대 깊이를 추정하고 [DETR Panoptic](https://huggingface.co/Xenova/detr-resnet-50-panoptic)으로 물체를 분리합니다. `decode → estimate_depth → segment → world_builder`에서 지형과 생물별 위치, 경계, 깊이를 정리합니다.
+2. 생물이 있으면 **Motion Director**가 원본에서 해당 부분을 다시 봅니다. LangChain의 `crop_actors → infer_actions → choose_actions`에서 별도의 [CLIP 모델](https://huggingface.co/Xenova/clip-vit-base-patch32/tree/main/onnx)이 동작 후보를 비교합니다. `motion_director → validate_motion`에서 걷기·달리기·둘러보기, 동물의 냄새 맡기, 새의 날갯짓·활공, 오리의 헤엄치기·떠다니기 등을 종류에 맞춰 선택하고 검증합니다. 모델을 사용할 수 없으면 기본 동작을 적용합니다. 생물이 없으면 이 단계를 건너뜁니다.
+3. `pack_grid`에서 원본의 색, 투명도, 깊이, 영역 번호와 동작 계획을 보냅니다. 분석 지도는 긴 변 136칸이고 C의 색상 표본은 긴 변 408칸입니다. **Voxel**이 브라우저에서 물가·나무·다른 생물의 경로를 고려해 이동할 공간을 찾습니다. 안전한 경로가 없으면 제자리에서 방향을 바꿉니다. 매 프레임의 자세와 이동은 WebGL 2로 그립니다.
+4. 오른쪽 메뉴에서 단계별 실행 상태와 B·C 동작 계획을 확인할 수 있습니다. 인증된 `POST /api/voxel/analyze`는 JSON을, `?live=true`는 진행 단계와 최종 결과를 줄 단위 JSON으로 보냅니다. `GET /api/flow?workflow=voxel`에서 실제 서버 그래프의 노드와 연결을 확인할 수 있습니다.
+
+타입 B와 C는 인식한 종류에 맞는 모형을 조립하고, 분류하기 어려운 소재는 단면과 깊이로 부피를 추정합니다. 색과 형태가 의미하는 바를 한 장에서 추정하므로 뒷면과 가려진 부분, 작은 물체의 경계와 종류가 원본과 다를 수 있습니다. AI가 선택한 동작은 그림을 바탕으로 한 연출입니다.
+
+Docker 빌드 시 고정한 버전의 모델 세 개와 어휘 파일을 내려받고 SHA-256을 검증합니다. Docker 없이 실행할 때는 최초 한 번 `python voxel_models.py`를 실행합니다. 복셀 분석에는 별도 API 키가 필요 없으며 작업실 서버의 CPU에서 실행됩니다. 최근 16개 분석 결과는 프로세스 메모리에 보관합니다.
+
 ## 실행
 
 ```sh
@@ -134,16 +168,19 @@ flowchart TD
 
 ```sh
 node tests/test_puzzle_geometry.cjs
+node tests/test_voxel_world.mjs
 ```
 
+현재 코드를 반영한 이미지에서 전체 서버 테스트를 실행합니다.
 
 ```sh
+docker compose build studio
 docker run --rm -e STORY_MODE=demo -e STUDIO_PASSWORD=test-suite-only \
-  -v "$PWD:/app:ro" my-story-island-studio:latest \
+  -v "$PWD/tests:/app/tests:ro" my-story-island-studio:latest \
   python -m unittest discover -s tests -q
 ```
 
-테스트는 AI 응답을 대체해 질문/답변 루프, 여러 묶음 분류, 미완성 사건,
+복셀 분석 테스트는 Docker 이미지에 포함된 실제 모델로 예시 호수 그림을 읽습니다. 일기 테스트는 AI 응답을 대체해 질문/답변 루프, 여러 묶음 분류, 미완성 사건,
 기간 필터, 출처 연결, 실패 복구, 인증과 기록장별 맥락 분리를 검증합니다.
 실제 AI 품질 평가를 대신하지 않습니다. 회의 원문은 로컬 `docs/transcripts`,
 반영 기준은 `docs/feedback`에 보관하며 공유용으로 선택한 시연 MP4만 Git에 보관합니다. 회의 원문과 녹화 중간 파일, `.env`는 로컬에 보관합니다.

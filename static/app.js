@@ -98,7 +98,8 @@ function draw(){
     const marker=document.createElement('button');marker.className='landmark';marker.textContent=i+1;marker.style.left=p.x*100+'%';marker.style.top=p.y*100+'%';
     marker.setAttribute('aria-label',`${p.motif} 원래 이야기 보기`);marker.onclick=()=>Journal.showSource(board.reflection,p.event_id);$('finalMarkers').append(marker);
   }
-  Flow.update(board);controls();
+  if(screen!=='voxel')Flow.update(board);
+  controls();
   if(board.painting&&screen==='studio'&&!revealing&&!revealSeen.has(board.id||board.painting))beginReveal();
 }
 async function refresh(){
@@ -148,10 +149,11 @@ async function savePainting(src){
 function showDetail(title,image,words='',canSave=false){
   $('saveDetail').hidden=!canSave;
   $("detailTitle").textContent=title;$("detailArt").src=image;$("detailArt").alt=title;$("detailWords").textContent=words;$("detail").showModal();}
-function showStudio(){if($('journal'))$('journal').hidden=true;$('journalNav')?.removeAttribute('aria-current');screen='studio';$("studio").hidden=false;$("gallery").hidden=true;$("galleryNav").removeAttribute('aria-current');history.replaceState(null,'',location.pathname);draw();}
+function showStudio(){VoxelTab.hide();if($('journal'))$('journal').hidden=true;$('journalNav')?.removeAttribute('aria-current');screen='studio';$("studio").hidden=false;$("gallery").hidden=true;$("galleryNav").removeAttribute('aria-current');history.replaceState(null,'',location.pathname);draw();}
 async function openBasket(id){try{const next=await api('/api/baskets/'+id);cancelReveal();board=next;remember();resetFile();message();showStudio();}catch(e){$("galleryStatus").textContent=e.message;}}
 let loadingGallery=false;
 async function gallery(){
+  VoxelTab.hide();
   if($('journal'))$('journal').hidden=true;$('journalNav')?.removeAttribute('aria-current');
   cancelReveal();screen='gallery';$("studio").hidden=true;$("gallery").hidden=false;$("galleryNav").setAttribute('aria-current','page');history.replaceState(null,'','#gallery');
   if(loadingGallery)return;loadingGallery=true;

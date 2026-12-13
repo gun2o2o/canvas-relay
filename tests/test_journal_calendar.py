@@ -44,6 +44,23 @@ class CalendarTests(unittest.TestCase):
         with journal.db() as c:
             return calendar.complete(c, key)
 
+    def test_voxel_picker_does_not_start_queued_work(self):
+        with journal.db() as c:
+            c.execute("INSERT INTO notebooks VALUES('A','기록장')")
+            c.execute("INSERT INTO diary_events(id,book,title) VALUES('event','A','공원')")
+        for n in range(7):
+            self.seed(str(n))
+            week = self.finish(str(n))
+        with journal.db() as c:
+            c.execute("UPDATE diary_reflections SET status='queued' WHERE id=?", (week,))
+        with patch.object(journal,'resume_calendar') as resume:
+            snapshot = self.client.get('/api/journal/books/A?resume=false')
+            snapshot.raise_for_status()
+            self.assertEqual(len(snapshot.json()['scenes']),7)
+            resume.assert_not_called()
+            self.client.get('/api/journal/books/A').raise_for_status()
+            resume.assert_called_once()
+
     def image(self, cycle, week, count, book='A'):
         with journal.db() as c:
             return calendar.image_bytes(c, book, cycle, week, count)

@@ -14,7 +14,7 @@ window.Journal=(()=>{
   function saveBook(b){book=b.id;localStorage.setItem(key,book);const all=storedBooks().filter(x=>x.id!==book);all.unshift({id:book,title:b.title});localStorage.setItem(listKey,JSON.stringify(all));bookSelect();}
   function bookSelect(){let select=$('notebookSelect');if(!select){select=make('select');select.id='notebookSelect';select.setAttribute('aria-label','기록장 선택');$('newNotebook').before(select);select.onchange=async()=>{book=select.value;localStorage.setItem(key,book);selectedEvent=null;$('eventDetail').hidden=true;await refresh();};}select.replaceChildren();for(const b of storedBooks()){const o=make('option','',b.title+' · '+b.id.slice(0,4));o.value=b.id;select.append(o);}select.value=book;}
   async function createBook(){try{const b=await api('/api/journal/books',json({title:'나의 이야기'}));saveBook(b);selectedEvent=null;$('eventDetail').hidden=true;await refresh();}catch(e){note(e.message,true);}}
-  async function show(){showLibrary(false);cancelReveal();screen='journal';$('journal').hidden=false;$('studio').hidden=$('gallery').hidden=true;$('galleryNav').removeAttribute('aria-current');$('journalNav').setAttribute('aria-current','page');history.replaceState(null,'','#journal');
+  async function show(){VoxelTab.hide();showLibrary(false);cancelReveal();screen='journal';$('journal').hidden=false;$('studio').hidden=$('gallery').hidden=true;$('galleryNav').removeAttribute('aria-current');$('journalNav').setAttribute('aria-current','page');history.replaceState(null,'','#journal');
     if(!book){book=localStorage.getItem(key);if(!book){if(!booting)booting=createBook();await booting;booting=null;return;}bookSelect();}await refresh();}
   const running=()=>data&&[...data.entries,...data.reflections].some(x=>['routing','drawing','composing'].includes(x.status));
   async function refresh(){if(!book||fetching)return;
@@ -798,6 +798,6 @@ window.Journal=(()=>{
   for(const id of ['reflectFrom','reflectTo'])$(id).onchange=()=>{$('reflectPeriod').value='custom';};
   $('reflectionForm').onsubmit=e=>{e.preventDefault();openReflectionLayout({first_day:$('reflectFrom').value,last_day:$('reflectTo').value});};
   setInterval(()=>{if(screen==='journal'&&(running()||activeCalendar())&&!document.hidden)refresh();},1500);
-  if(location.hash!=='#gallery')show();
+  if(!['#gallery','#voxel'].includes(location.hash))show();
   return{show,showSource};
 })();

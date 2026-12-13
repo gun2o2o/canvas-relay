@@ -32,3 +32,11 @@
 !motif_composer.py
 !journal_calendar.py
 !static/assets/week-landscape.webp
+
+!static/voxel/
+!static/voxel/*.js
+!static/voxel/*.css
+
+!voxel_models.py
+!voxel_vision.py
+!voxel_motion.py

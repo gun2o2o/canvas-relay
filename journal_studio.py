@@ -123,7 +123,7 @@ def new_book(body:BookInput):
 
 
 @router.get('/books/{book}')
-def book_view(book:str,request:Request,background:BackgroundTasks):
+def book_view(book:str,request:Request,background:BackgroundTasks,resume:bool=True):
     with db() as c:
         c.execute('BEGIN')
         b=dict(require_book(c,book))
@@ -147,7 +147,7 @@ def book_view(book:str,request:Request,background:BackgroundTasks):
             e['reflection']=latest['id'] if latest and sorted(json.loads(latest['sources'])[0]['segments'])==sorted(ids) else None
     pending=[work['id'] for month in b['months'] for work in
              [*(w['work'] for w in month['weeks']),month['work']] if work and work['status']=='queued']
-    if pending:
+    if resume and pending:
         background.add_task(resume_calendar,pending,request.cookies.get(access.COOKIE))
     return b|{'events':events,'scenes':scenes,'entries':entries, 'reflections':[reflection_view(k) for k in reflections]}
 

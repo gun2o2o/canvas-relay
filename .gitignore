@@ -31,3 +31,6 @@ __pycache__/
 
 # Local demo recordings and encoding artifacts
 /output/
+
+# Local vision weights are downloaded with SHA-256 verification.
+/voxel_models/

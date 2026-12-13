@@ -1,0 +1,80 @@
+main:has(#voxel:not([hidden])){width:min(1120px,92vw);max-width:1120px;margin:24px auto 28px}
+.world-heading,.world-help,#worldPicker header{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.world-heading{margin:0 0 16px}
+#voxel h1,#voxel h2{font-size:21px;line-height:1.4;letter-spacing:-.045em;margin:0}
+#pickWorld{background:#24362f;color:white;display:flex;align-items:center;gap:7px;font-weight:600;font-size:14px;padding:10px 16px;border-radius:24px}
+#pickWorld:hover{background:#355447}
+#pickWorld svg{width:17px;height:17px}
+.world-stage{isolation:isolate;position:relative;height:clamp(490px,calc(100dvh - 222px),825px);border-radius:22px;overflow:hidden;user-select:none;background:radial-gradient(ellipse at 48% 46%,#454264,#17192e 85%);color:#fff}
+.world-stage[data-weather=sun]{background:radial-gradient(ellipse at 50% 45%,var(--world-sky),#17192e 85%)}
+.world-stage[data-weather=rain]{background:radial-gradient(ellipse at 50% 42%,#35495a,#101625 85%)}
+.world-stage[data-weather=night]{background:radial-gradient(ellipse at 50% 48%,#263359,#0c1022 84%)}
+.world-stage:before{content:"";position:absolute;left:23%;top:53%;width:54%;height:35%;background:#05071177;border-radius:50%;filter:blur(28px);pointer-events:none}
+.world-stage.expanded{position:fixed;inset:0;z-index:200;height:100dvh;border-radius:0}
+body:has(.world-stage.expanded){overflow:hidden}
+#worldCanvas{position:absolute;inset:0;display:block;width:100%;height:100%;cursor:grab;touch-action:none;outline-offset:-4px}
+#worldCanvas:active{cursor:grabbing}
+#worldCanvas:focus-visible{outline:2px solid #ceccff}
+.world-glass{position:absolute;display:flex;align-items:center;color:#f7f9ff;border:1px solid #fff2;background:#12152698;backdrop-filter:blur(16px);border-radius:16px;box-shadow:0 4px 12px #10112212}
+#worldOriginal{top:20px;left:20px;gap:12px;padding:8px 13px 8px 8px;text-align:left;max-width:min(360px,55%)}
+#worldOriginal:disabled{visibility:hidden}
+#worldOriginal img{width:60px;height:44px;object-fit:cover;border-radius:10px;background:#ffffff20}
+#worldOriginal span{min-width:0}
+#worldOriginal small{display:block;color:#c7c9dc;font-size:12px}
+#worldOriginal strong{display:block;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#worldOriginal svg{width:16px;opacity:.75}
+#worldTools,#weather{padding:4px;gap:2px;right:20px}
+#weather{top:20px}
+#worldTools{bottom:20px}
+#worldTools span{height:18px;width:1px;background:#ffffff32;margin-inline:3px}
+#worldTools button,#weather button,#closeWorld{width:40px;height:40px;padding:0;display:grid;place-items:center;border-radius:12px}
+#worldOriginal:hover,.world-glass button:hover,#closeWorld:hover{background:#ffffff26}
+#weather button[aria-pressed=true]{background:#fffffff2;color:#242639}
+#worldMessage:not(:empty){position:absolute;top:47%;left:50%;transform:translate(-50%,-50%);text-align:center;background:#101729e8;border-radius:16px;max-width:85%;width:max-content;font-size:15px;padding:15px 24px;pointer-events:none}
+.world-help{margin:13px 2px;font-size:13px;color:#6f7375;flex-wrap:wrap}
+#worldPicker{width:min(750px,94vw);max-height:80dvh;padding:0;border:none;border-radius:20px;color:var(--ink);background:white}
+#worldPicker::backdrop{background:#15192c80;backdrop-filter:blur(5px)}
+#worldPicker header{padding:14px 20px 8px;position:sticky;top:0;background:white;z-index:1}
+#worldChoices{padding:0 20px 22px}
+#worldChoices h3{font-size:15px;font-weight:650;margin:16px 0 10px}
+#worldChoices p{color:var(--muted);font-size:14px}
+.world-options{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr));gap:18px 12px}
+.world-options button{padding:0;display:flex;flex-direction:column;gap:7px;min-width:0;font-size:14px;align-items:stretch;text-align:left}
+.world-options img{width:100%;aspect-ratio:1.5;object-fit:cover;border-radius:12px;background:#eef1f5}
+.world-options .cutout-preview{object-fit:contain}
+.world-options button:hover img,.world-options [aria-pressed=true] img{outline:3px solid #617b70;outline-offset:2px}
+.world-options span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media(max-width:640px){
+ .bar .bar-inner{width:100%;padding:0 12px;gap:12px}
+ .bar nav{gap:12px}
+ .bar nav button{white-space:nowrap}
+ main:has(#voxel:not([hidden])){width:calc(100% - 24px);margin-top:16px}
+ .world-heading{margin-bottom:12px}
+ .world-stage{height:clamp(400px,min(128vw,100dvh - 214px),660px);border-radius:16px}
+ #worldOriginal{top:12px;left:12px;gap:6px;padding:6px 8px;max-width:calc(100% - 162px);border-radius:12px}
+ #worldOriginal strong{font-size:13px}#worldOriginal small{font-size:11px}
+ #worldOriginal img{height:36px;width:38px;border-radius:7px}
+ #worldOriginal svg{display:none}
+ #weather{top:12px;right:12px}#weather button{width:37px}
+ #worldTools{bottom:12px;right:50%;transform:translateX(50%)}
+ .world-help{gap:3px;font-size:12px}
+ .world-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:430px){.bar .brand{font-size:0;gap:0}.bar nav{margin-left:auto}}
+@media(min-width:1150px){.flow-open main:has(#voxel:not([hidden])){width:min(750px,calc(100vw - 440px));margin-right:400px}}
+@media(prefers-reduced-motion:reduce){.world-stage *{transition:none!important}}
+#worldTypes{left:20px;bottom:20px;gap:3px;padding:4px}
+#worldTypes button{color:#d9dfec;font-size:14px;font-weight:600;display:flex;align-items:center;gap:5px;padding:0 15px;height:40px;border-radius:12px;white-space:nowrap}
+#worldTypes button[aria-pressed=true]{background:#fff;color:#21273a}
+#worldTypes svg{width:21px;height:21px}
+#worldTypes #worldOrbit{padding:0 11px}
+#worldTypes #worldOrbit[aria-pressed=true]{background:#bcead6;color:#17382b}
+#worldStage:is([data-type=B],[data-type=C])[data-weather=sun]{background:radial-gradient(ellipse at 48% 54%,var(--world-sky),#151927 84%)}
+@media(max-width:640px){
+ #worldTypes{left:50%;bottom:69px;transform:translateX(-50%)}
+ #worldTypes button,#worldTypes #worldOrbit{height:32px;font-size:13px;padding:0 min(3vw,12px)}
+ #worldStage{height:clamp(460px,min(143vw,100dvh - 210px),690px)}
+ #worldStage.expanded{height:100dvh}
+ #worldCanvas{top:54px;height:calc(100% - 154px)}
+ #worldTools button{width:min(40px,11vw)}
+}

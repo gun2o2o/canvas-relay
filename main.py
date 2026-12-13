@@ -19,6 +19,7 @@ import access
 import gallery_store
 import puzzle_studio
 import journal_studio
+import voxel_vision
 import run_trace
 from canvas_art import encode, make_tile, provider, raster
 from workflow import CHAT, LIVE
@@ -41,11 +42,16 @@ access.install(app)
 app.include_router(gallery_store.router)
 app.include_router(puzzle_studio.router)
 app.include_router(journal_studio.router)
+app.include_router(voxel_vision.router)
 
 
 @app.get("/api/flow")
 def flow(workflow: str = 'puzzle'):
     graphs={'journal':journal_studio.GRAPH,'reflection':journal_studio.REFLECTION_GRAPH,'month':journal_studio.MONTH_GRAPH,'week':journal_studio.WEEK_GRAPH}
+    if workflow == "voxel":
+        graph = voxel_vision.GRAPH.get_graph()
+        return {"provider": "onnx", "workflow": workflow, "nodes": list(graph.nodes),
+                "edges": [[e.source, e.target] for e in graph.edges]}
     if workflow in graphs:
         graph=graphs[workflow]
         return {"provider":provider(),"workflow":workflow,
