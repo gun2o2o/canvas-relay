@@ -252,11 +252,11 @@ def reserve(c,key):
 
 
 def generate(key,mood,boxes):
-    import journal_calendar as calendar
+    import mood_art
     try:
         with ps.db() as c:
             raw=c.execute('SELECT image FROM mood_paintings WHERE id=?',(key,)).fetchone()[0]
-            foreground=calendar.foreground(c,boxes,(1536,1024))
+            foreground=mood_art.foreground(c,boxes,(1536,1024))
             words=[c.execute('SELECT quote,scene FROM diary_segments WHERE id=?',(b['source_id'],)).fetchone() for b in boxes]
         with Image.open(io.BytesIO(raw)) as img:
             painting=img.convert('RGBA').resize(foreground.size)

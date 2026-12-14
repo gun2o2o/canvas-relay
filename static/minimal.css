@@ -12,7 +12,6 @@ main:has(#journal:not([hidden])) { margin-block: 0; }
 #journal { margin: 0 auto; max-width: 720px; }
 .chat-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 2px 14px; border-bottom: 1px solid var(--line); }
 .chat-heading h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -.045em; }
-#chatWelcome #emptyPeriod { font-size:13px; margin-top:14px; }
 @media(max-width:530px){
   .chat-heading { flex-wrap:wrap; gap:8px; }
 }
@@ -65,46 +64,7 @@ main:has(#journal:not([hidden])) { margin-block: 0; }
   .diary-actions { gap: 3px; }
 }
 
-.diary-calendar { width: min(100%, 640px); margin: 18px auto 8px; color: #272b27; }
-.diary-calendar header, .diary-calendar footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.diary-calendar header { margin-bottom: 10px; }
-.diary-calendar h2 { margin: 3px 0 0; font-size: 1.15rem; letter-spacing: -.03em; }
-.diary-calendar small, .diary-calendar footer span, .chat-original summary { color: #61695e; font-size: .84rem; }
-.diary-calendar footer { margin-top: 10px; }
-.calendar-painting, .calendar-week { display: block; width: 100%; padding: 0; background: #f5f4ee; border: 0; border-radius: 10px; overflow: hidden; cursor: pointer; }
-.calendar-painting > img, .calendar-week > img { width: 100%; aspect-ratio: 3/2; display: block; object-fit: contain; }
-.calendar-link { color: #354f40; border: 0; background: transparent; padding: 8px; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
-.calendar-weeks { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
-.calendar-week { text-align: start; display: flex; flex-direction: column; justify-content: end; }
-.calendar-week:disabled { cursor: default; color: #60665f; opacity: 1; }
-.calendar-week:disabled::before { content: ''; display: block; width: 100%; aspect-ratio: 3/2; }
-.calendar-week > .week-label { display: block; width: 100%; padding: 7px 10px; background: #f6f7f3; font-size: .84rem; }
-.chat-original { margin-top: 5px; }
-.chat-original summary { cursor: pointer; }
-#libraryCanvasMount .diary-calendar { margin: 10px auto 32px; }
-
-.calendar-painting { position: relative; }
-.month-area { position: absolute; border: 2px solid white; box-shadow: 0 0 0 1px #304837; border-radius: 10px; pointer-events: none; }
-.month-themes, .month-archive { margin-top: 12px; }
-.month-themes details { border-bottom: 1px solid var(--line); }
-.month-themes summary, .month-archive summary { padding: 9px 0; cursor: pointer; font-size: .9rem; }
-.month-highlight { display: flex; align-items: center; gap: 10px; margin: 4px 0; padding: 4px 8px; background: white; color: inherit; font: inherit; }
-.month-highlight img { width: 64px; height: 48px; object-fit: contain; }
-.month-themes ul { list-style: none; margin: 0; padding: 0 0 6px 12px; }
-.month-themes .calendar-link { text-align: left; font-size: .85rem; }
-.diary-calendar .month-status { margin: 12px 0; color: var(--muted); }
-
-.cutout-canvas { display:block; width:100%; aspect-ratio:3/2; position:relative; overflow:hidden; background:white; border-radius:10px; box-shadow:inset 0 0 0 1px #d9dfd8; }
-.cutout-canvas .cutout { position:absolute; transform:translate(-50%, -50%); margin:0; padding:0; border:0; border-radius:4px; background:transparent; user-select:none; }
-.cutout-canvas button.cutout { touch-action:none; cursor:grab; }
-.cutout-canvas button.cutout:active { z-index:1; cursor:grabbing; }
-.cutout-canvas .cutout:focus-visible { outline:2px solid #386653; }
-.cutout-canvas .cutout img { display:block; width:100%; height:100%; object-fit:contain; pointer-events:none; }
-.layout-hint { margin:8px 0; font-size:.85rem; color:var(--muted); }
-.cutout-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; align-items:center; }
-
 .scene-mosaic { display:block; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-.cutout-canvas[role="group"] > .scene-mosaic, .reflection-canvas > .scene-mosaic { pointer-events:auto; touch-action:none; }
+.reflection-canvas > .scene-mosaic { pointer-events:auto; touch-action:none; }
 .diary-piece { pointer-events:none; } /* Pointer hits go through the visible jigsaw outline. */
 .diary-piece > img { opacity:0; } /* The mosaic paints this source clipped into each occupied tile. */
-.calendar-painting .merging-pieces { position:absolute; inset:0; height:100%; pointer-events:none; }

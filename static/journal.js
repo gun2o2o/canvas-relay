@@ -38,8 +38,6 @@ window.Journal=(()=>{
     try{const snapshot=await api('/api/journal/books/'+requestedBook);if(requestedBook===book){data=snapshot;render();EmotionGallery.refreshFinished(snapshot);}}
     catch(e){if(requestedBook===book)note(e.message,true);}
     finally{fetching=false;if(requestedBook!==book)void refresh();}}
-  const calendarJobs=()=>data?.months.flatMap(m=>[m.work,...m.weeks.map(w=>w.work)]).filter(Boolean)||[];
-  const activeCalendar=()=>calendarJobs().find(m=>m.status==='composing')||calendarJobs().find(m=>m.status==='queued');
   function trace(item){Flow.update({...item,pieces:[],size:item.size||3});Flow.refresh();}
   function updateComposer(){
     const words=$('diaryWords');
@@ -52,34 +50,15 @@ window.Journal=(()=>{
     $('newNotebook').disabled=!!locked;$('composeNow').disabled=!!locked||!data.scenes?.length;$('eventCount').textContent=data.events.length+'개 묶음';
     const active=[...data.entries,...data.reflections].find(x=>['routing','drawing','composing'].includes(x.status));
     if(active){lastJob=active.id;traceId=active.id;}else if(lastJob){const done=[...data.entries,...data.reflections].find(x=>x.id===lastJob);if(done?.status==='error')note(done.error,true);if(done?.image&&done.workflow==='reflection'&&screen==='journal')completedPreview=done;lastJob=null;}
-    renderThread();renderCalendar();
-    const month=data.months[cycleNumber-1];
-    const selectedWork=calendarView==='month'?month?.work:month?.weeks[weekNumber-1]?.work;
-    if(screen==='journal')trace(active||activeCalendar()||selectedWork||[...data.entries,...data.reflections].find(x=>x.id===traceId)||data.entries.find(x=>x.status==='question'||x.status==='review')||data.reflections[0]||data.entries[0]||{workflow:'journal'});
+    renderThread();
+    if(screen==='journal')trace(active||[...data.entries,...data.reflections].find(x=>x.id===traceId)||data.entries.find(x=>x.status==='question'||x.status==='review')||data.reflections[0]||data.entries[0]||{workflow:'journal'});
+    if(!$('reflectFrom').value||threadBook!==book)$('reflectFrom').value=data.entries.map(e=>e.day).sort()[0]||today();
     updateComposer();const wall=$('journalEvents');wall.replaceChildren();
     if(!data.events.length)wall.append(make('p','journal-empty','첫 일기를 쓰면 나만의 이야기 묶음이 생겨요.'));
     for(const e of data.events){const card=btn('',()=>openEvent(e.id),'event-card');const r=data.reflections.find(r=>r.id===e.reflection);if(r?.image){const img=make('img');img.src=r.image;img.alt=e.title;card.append(img);}else card.append(make('span','event-symbol','◌'));card.append(make('strong','',e.title),make('span','',`${e.count}개 기록 · ${e.reflection?'그림으로 돌아봤어요':'이어지는 중'}`),make('small','',`${e.first_day||''} — ${e.last_day||''}`));wall.append(card);}
     renderReflections();syncEventDetail();renderBasket(active);
     if(completedPreview){const ref=completedPreview;completedPreview=null;queueMicrotask(()=>ref.kind==='event'?viewEventPainting(ref):viewReflection(ref));}
   }
-  const calendarPanel=make('section','diary-calendar');
-  calendarPanel.setAttribute('aria-label','일기 캔버스');
-  let latestCanvas='', calendarView='week', cycleNumber=1, weekNumber=1, calendarSignature='';
-
-  function updatePeriodHint(){
-    $('emptyPeriod').textContent=calendarView==='week'?
-      '일기 7편을 모으면 한 주의 그림이 완성돼.':'주간 그림 4장을 모으면 한 달의 그림이 완성돼.';
-  }
-
-  function selectCalendar(view,cycle,week,reveal=false){
-    calendarView=view;cycleNumber=cycle;weekNumber=week;
-    renderCalendar(reveal);
-    const m=data.months[cycle-1],work=view==='week'?m.weeks[week-1].work:m.work;
-    if(work&&!running()&&!activeCalendar())trace(work);
-  }
-  const layoutEdits=new Map();
-  let editingFinished=null;
-
   function bindCanvasDrag(node,canvas,item,move,step){
     let drag;
     node.onpointerdown=e=>{
@@ -99,22 +78,9 @@ window.Journal=(()=>{
     };
   }
 
-  function editFinished(work){
-    editingFinished=work.id;calendarSignature='';renderCalendar();
-  }
-
   const diaryGrid=PuzzleGeometry.layout({});
   const diaryTilePaths=Array.from({length:diaryGrid.count},(_,i)=>
     new Path2D(PuzzleGeometry.path(i,diaryGrid.cols,diaryGrid.rows)));
-  const previews=new WeakMap();
-  const backgroundSweep=PuzzleGeometry.diagonalTiles(diaryGrid).map(tile=>{
-    const {cols,rows,step}=diaryGrid;
-    const col=tile%cols,row=Math.floor(tile/cols);
-    // Stagger neighbors on the same diagonal without pausing at an existing scene.
-    const delay=1900*(col+row+row/rows)/(cols+rows-1);
-    return {tile,path:diaryTilePaths[tile],x:(col+.5)*step,y:(row+.5)*step,delay};
-  });
-
   function makeDiaryGuide(){
     const guide=make('canvas');
     guide.width=1200;guide.height=800;
@@ -227,279 +193,8 @@ window.Journal=(()=>{
         canvas.append(node);refresh();
       },
       remove(node){scenes.delete(node);node.remove();refresh();},
-      async reveal(image){
-        const sources=Array.from(scenes.values(),s=>s.image);
-        await Promise.all([image,...sources].map(img=>img.decode()));
-        if(!canvas.isConnected||reducedMotion())return;
-        // decode() may finish before load. Freeze the preview before stamping tiles
-        // so a late load can't clear the painting or restore the paper fill.
-        for(const source of sources)source.removeEventListener('load',refresh);
-        if(frame)cancelAnimationFrame(frame);
-        draw();
-        await fillBackground(canvas,ctx,image,occupied);
-      },
       refresh
     };
-  }
-
-  function highlightImage(workId,paintingId){
-    return '/api/journal/reflections/'+workId+'/themes/'+paintingId+'/image';
-  }
-
-  function pieceCanvas(items,onMove,workId){
-    const canvas=make('span','cutout-canvas');
-    if(onMove){
-      canvas.setAttribute('role','group');canvas.setAttribute('aria-label','빈 캔버스에서 그림 배치');
-    }else canvas.setAttribute('aria-hidden','true');
-    const mosaic=sceneMosaic(canvas);
-    if(!onMove)previews.set(canvas,mosaic);
-    const scenes=new Map(data.scenes.map(scene=>[scene.id,scene]));
-    for(const item of items){
-      const scene=item.week
-        ?{words:item.week+'주차 · '+item.label,image:highlightImage(workId,item.source_id)}
-        :scenes.get(item.source_id);
-      if(!scene)continue;
-      const node=make(onMove?'button':'span','cutout');
-      if(onMove){node.type='button';node.setAttribute('aria-label',scene.words+' 위치');}
-      const img=make('img');img.alt='';img.draggable=false;img.src=scene.image;
-      node.append(img);mosaic.add(node,item);
-      if(onMove)bindCanvasDrag(node,canvas,item,(x,y)=>{
-        item.x=Math.min(1-item.width/2,Math.max(item.width/2,x));
-        item.y=Math.min(1-item.height/2,Math.max(item.height/2,y));
-        mosaic.refresh();onMove();
-      },.01);
-    }
-    return canvas;
-  }
-
-  function waitingCanvas(work){
-    const canvas=pieceCanvas(work.items,null,work.id);
-    canvas.dataset.composing=work.id;
-    return canvas;
-  }
-
-  async function fillBackground(canvas,base,image,occupied){
-    const {width,height,step}=diaryGrid;
-    const layer=make('canvas','scene-mosaic');
-    layer.width=base.canvas.width;layer.height=base.canvas.height;
-    canvas.append(layer);
-    const moving=layer.getContext('2d');
-    moving.setTransform(base.getTransform());
-    const paint=base.createPattern(image,'no-repeat');
-    paint.setTransform(new DOMMatrix().scale(width/image.naturalWidth,height/image.naturalHeight));
-    for(const ctx of [base,moving]){
-      ctx.fillStyle=paint;
-      ctx.strokeStyle='rgba(255,250,238,.66)';
-      ctx.lineWidth=step*.035;
-    }
-    const settle=180;
-    let fixed=0,start;
-    while(fixed<backgroundSweep.length){
-      const now=await new Promise(requestAnimationFrame);
-      if(!canvas.isConnected||reducedMotion())return;
-      start??=now;
-      const elapsed=now-start;
-      // Stamp each settled piece once. Only the moving edge needs repainting.
-      moving.clearRect(0,0,width,height);
-      while(fixed<backgroundSweep.length && elapsed>=backgroundSweep[fixed].delay+settle){
-        const {path}=backgroundSweep[fixed++];
-        base.fill(path);base.stroke(path);
-      }
-      for(let i=fixed;i<backgroundSweep.length && elapsed>=backgroundSweep[i].delay;i++){
-        const {tile,path,x,y,delay}=backgroundSweep[i];
-        const remaining=(1-(elapsed-delay)/settle)**2;
-        moving.save();
-        moving.globalAlpha=1-remaining;
-        // The final image contains the same subjects. Blend their paper margins in place.
-        if(!occupied.has(tile)){
-          const scale=1-.38*remaining;
-          moving.translate(x*(1-scale)-step*.2*remaining,y*(1-scale)-step*.35*remaining);
-          moving.scale(scale,scale);
-        }
-        moving.fill(path);moving.stroke(path);
-        moving.restore();
-      }
-    }
-  }
-
-  async function finishedPicture(button,src,title,work,previous){
-    const image=cardArt(src,title);image.loading='eager';button.append(image);
-    if(previous?.dataset.composing!==work.id||reducedMotion())return;
-    const preview=previews.has(previous)?previous:waitingCanvas(work);
-    preview.classList.add('merging-pieces');button.append(preview);
-    try{
-      await previews.get(preview).reveal(image);
-      if(preview.isConnected&&!reducedMotion()){
-        await preview.animate([{opacity:1},{opacity:0}],{duration:450,easing:'ease-out'}).finished;
-      }
-    }catch(error){
-      if(error.name!=='AbortError')console.warn('퍼즐 미리보기를 건너뜁니다.',error);
-    }finally{preview.remove();}
-  }
-
-  function renderLayout(work,allowGenerate=true){
-    let edit=layoutEdits.get(work.id);
-    if(!edit||edit.revision!==work.layout_revision){
-      edit={revision:work.layout_revision,items:work.items.map(p=>({...p})),dirty:false};
-      layoutEdits.set(work.id,edit);
-    }
-    const hint=make('p','layout-hint','그림을 끌거나 방향키를 누르면 조각 묶음이 함께 움직여.');
-    const actions=make('div','cutout-actions');
-    const save=btn('배치 저장',()=>submit(false),'calendar-link');
-    const finish=btn('이 배치로 배경 만들기',()=>submit(true),'action');
-    save.disabled=!edit.dirty;
-    const canvas=pieceCanvas(edit.items,()=>{edit.dirty=true;save.disabled=false;},work.id);
-    async function submit(generate){
-      if(busy)return;
-      save.disabled=finish.disabled=true;
-      await action(async()=>{
-        const positions=edit.items.map(({source_id,x,y})=>({source_id,x,y}));
-        await api('/api/journal/reflections/'+work.id+'/layout',json({revision:edit.revision,positions,generate}));
-        layoutEdits.delete(work.id);editingFinished=null;calendarSignature='';
-        if(generate)canvas.dataset.composing=work.id;
-        else note('배치를 저장했어.');
-      });
-      save.disabled=!edit.dirty;finish.disabled=false;
-    }
-    if(work.status==='ready')actions.append(btn('취소',()=>{
-      editingFinished=null;layoutEdits.delete(work.id);calendarSignature='';renderCalendar();
-    },'calendar-link'));
-    actions.append(save);
-    if(allowGenerate)actions.append(finish);
-    calendarPanel.append(canvas,hint,actions);
-    if(work.error)calendarPanel.append(make('p','bad',work.error));
-  }
-
-  function renderCalendar(reveal=false){
-    const months=data?.months||[],last=months.at(-1);
-    if(!last){
-      if(latestCanvas!==book)calendarView='week';
-      calendarPanel.remove();latestCanvas=book;calendarSignature='';updatePeriodHint();return;
-    }
-    const archive=!$('journalLibrary').hidden;
-    const latestKey=book+'-'+last.cycle+'-'+last.count+'-'+Boolean(last.work);
-    const previous=calendarPanel.querySelector('[data-composing]');
-    let showMonthAfterWeek=false;
-    if(latestCanvas!==latestKey){
-      latestCanvas=latestKey;cycleNumber=last.cycle;
-      weekNumber=last.weeks.filter(w=>w.count).at(-1).week;
-      // Week four finishes in the same snapshot that starts the monthly painting.
-      const fourth=last.weeks[3]?.work;
-      showMonthAfterWeek=!archive&&last.work&&fourth?.status==='ready'&&previous?.dataset.composing===fourth.id;
-      calendarView=archive||(last.work&&!showMonthAfterWeek)?'month':'week';
-    }
-    updatePeriodHint();
-    const latestEntry=data.entries.find(e=>e.canvas_turn===(last.cycle-1)*28+last.count);
-    const mount=archive?$('libraryCanvasMount'):(turns.get(latestEntry?.id)?.row||$('chatCanvasMount'));
-    if(calendarPanel.parentNode!==mount)mount.append(calendarPanel);
-    const month=months[cycleNumber-1],week=month.weeks[weekNumber-1];
-    const monthly=calendarView==='month',selected=monthly?month.work:week.work;
-    const signature=[latestKey,calendarView,cycleNumber,weekNumber,selected?.status,selected?.stage,selected?.run_id,
-      selected?.layout_revision,...(monthly?month.weeks.map(w=>w.work?.status):[])].join('/');
-    if(signature===calendarSignature)return;
-    calendarSignature=signature;
-    const title=monthly?(month.title||cycleNumber+'번째 달의 그림'):weekNumber+'주차 그림';
-    const head=make('header'),heading=make('div');
-    const sub=monthly?cycleNumber+'번째 달 · 주간 그림 '+month.weeks.filter(w=>w.complete).length+' / 4':
-      cycleNumber+'번째 달 · 일기 '+week.count+' / 7';
-    heading.append(make('small','',sub),make('h2','',title));
-    head.append(heading);
-    if(monthly&&months.length>1){
-      const picker=make('select');picker.setAttribute('aria-label','달 선택');
-      for(const m of months){const opt=make('option','',m.cycle+'번째 달');opt.value=m.cycle;picker.append(opt);}
-      picker.value=cycleNumber;picker.onchange=()=>selectCalendar('month',Number(picker.value),1);head.append(picker);
-    }else if(!monthly)head.append(btn('한 달 보기',()=>selectCalendar('month',cycleNumber,weekNumber),'calendar-link'));
-    calendarPanel.replaceChildren(head);
-    if(monthly){
-      const work=month.work;
-      if(work?.items.length&&(['layout','error'].includes(work.status)||(work.status==='ready'&&editingFinished===work.id))){
-        renderLayout(work);
-      }else if(month.image){
-        const art=btn('',()=>showDetail(month.title,month.image,'',true),'calendar-painting month-painting');
-        art.setAttribute('aria-label','한 달 그림 크게 보기');
-        finishedPicture(art,month.image,month.title,work,reveal?waitingCanvas(work):previous);
-        const marker=make('span','month-area');marker.hidden=true;art.append(marker);
-        calendarPanel.append(art);
-
-        const themes=make('div','month-themes');
-        const scenes=new Map(data.scenes.map(s=>[s.id,s]));
-        const entries=new Map(data.entries.map(e=>[e.id,e]));
-        for(const theme of month.themes){
-          const highlights=theme.highlights;
-          const count=highlights?'대표 그림 '+highlights.length+'장':theme.segments.length+'장면';
-          const group=make('details'),summary=make('summary','',theme.title+' · '+count);
-          group.append(summary);
-          for(const part of highlights||[theme]){
-            if(part.painting_id){
-              const label=part.week+'주차 · '+theme.title;
-              const src=highlightImage(work.id,part.painting_id);
-              const preview=btn('',()=>showDetail(label,src),'month-highlight');
-              preview.append(cardArt(src,''),make('span','',label));group.append(preview);
-            }
-            const list=make('ul');
-            for(const id of part.segments){
-              const scene=scenes.get(id);
-              if(!scene)continue;
-              const entry=entries.get(scene.entry),weekNo=Math.floor((entry.canvas_turn-1)%28/7)+1;
-              const item=make('li');item.append(btn(weekNo+'주차 · '+scene.words,()=>showDetail(scene.title,scene.image,entry.words),'calendar-link'));list.append(item);
-            }
-            group.append(list);
-          }
-          themes.append(group);
-          group.ontoggle=()=>{
-            if(!group.open){if(!themes.querySelector('details[open]'))marker.hidden=true;return;}
-            for(const other of themes.children)if(other!==group)other.open=false;
-            const [left,top,right,bottom]=theme.region;
-            Object.assign(marker.style,{left:left*100+'%',top:top*100+'%',width:(right-left)*100+'%',height:(bottom-top)*100+'%'});
-            marker.hidden=false;
-          };
-        }
-        const actions=make('footer');actions.append(btn('배치 다시 편집',()=>editFinished(work),'calendar-link'),make('span','',month.themes.length+'개 주제'));
-        calendarPanel.append(actions,themes);
-      }else if(work){
-        const status=make('p','month-status');
-        status.setAttribute('role','status');
-        status.textContent=work.status==='composing'?(work.stage==='month_highlights'?'한 주에 한두 장씩 대표 그림을 그리고 있어…':work.items.length?'주제별 장면이 담길 풍경을 그리고 있어…':'네 주의 이야기에서 이어지는 주제를 찾고 있어…'):
-          work.status==='error'?(work.error||'한 달 그림을 다시 만들 수 있어.'):'네 주의 일기가 모였어.';
-        if(work.status==='composing'&&work.items.length)calendarPanel.append(waitingCanvas(work));
-        else if(['queued','composing'].includes(work.status))status.dataset.composing=work.id;
-        calendarPanel.append(status);
-        if(work.status==='error'){
-          calendarPanel.append(btn('한 달 그림 다시 만들기',
-            ()=>action(()=>api('/api/journal/reflections/'+work.id+'/retry',{method:'POST'})),'action'));
-        }
-      }
-      const grid=make('div','calendar-weeks');
-      for(const w of month.weeks){
-        const tile=btn('',()=>selectCalendar('week',cycleNumber,w.week),'calendar-week');
-        tile.disabled=!w.image;
-        if(w.image)tile.append(w.work.status==='ready'?cardArt(w.image,w.week+'주차 풍경'):pieceCanvas(w.work.items));
-        tile.append(make('span','week-label',w.week+'주차 · '+(w.complete?'완성':w.work?.status==='error'?'다시 시도':w.count===7?'그리는 중':w.count?w.count+' / 7':'아직 비어 있어요')));
-        grid.append(tile);
-      }
-      if(month.image){
-        const archiveWeeks=make('details','month-archive');
-        archiveWeeks.append(make('summary','','주간 그림 4장 보기'),grid);calendarPanel.append(archiveWeeks);
-      }else calendarPanel.append(grid);
-    }else{
-      const work=week.work;
-      if(!work)return;
-      if(['queued','composing'].includes(work.status)){
-        const progress=make('p','month-status','그림 자리에 맞춰 배경을 그리고 있어…');
-        progress.setAttribute('role','status');calendarPanel.append(waitingCanvas(work),progress);
-      }else if(work.status!=='ready'||editingFinished===work.id){
-        renderLayout(work,week.count===7||work.painted);
-      }else{
-        const painting=btn('',()=>showDetail(title,week.image,'',true),'calendar-painting');
-        painting.setAttribute('aria-label',title+' 크게 보기');
-        const finished=finishedPicture(painting,week.image,title,work,previous);
-        if(showMonthAfterWeek)finished.then(()=>{
-          if(calendarPanel.contains(painting)&&screen==='journal')selectCalendar('month',month.cycle,week.week,true);
-        });
-        const actions=make('footer');actions.append(btn('배치 다시 편집',()=>editFinished(work),'calendar-link'));
-        calendarPanel.append(painting,actions);
-      }
-    }
   }
 
   function reviewControls(entry){
@@ -550,16 +245,11 @@ window.Journal=(()=>{
     for(const exchange of entry.answers){
       article.append(make('p','chat-reply',exchange.question),make('p','chat-user',exchange.answer));
     }
-    const gallery=make('details','chat-original');
-    if(entry.canvas_turn){
-      article.append(make('p','chat-reply','네 이야기를 이번 주 그림에 담았어.'));
-      gallery.append(make('summary','','이 일기의 그림 보기'));article.append(gallery);
-    }
     for(const scene of scenes){
       const figure=make('figure','chat-scene');
       const image=cardArt(scene.image,scene.words);
       figure.append(image,make('figcaption','',scene.title));
-      (entry.canvas_turn?gallery:article).append(figure);
+      article.append(figure);
     }
     if(entry.status==='question'||entry.status==='review')article.append(reviewControls(entry));
     else if(entry.status==='error')article.append(make('p','bad',entry.error),
@@ -591,6 +281,7 @@ window.Journal=(()=>{
     if(changedBook){
       turns.clear();wall.replaceChildren();setReply(null);
       if(threadBook){$('diaryWords').value='';clearFile();}
+      $('reflectFrom').value='';$('reflectTo').value=today();
       threadBook=book;
     }
     const byEntry=new Map();
@@ -604,7 +295,7 @@ window.Journal=(()=>{
     let changed=changedBook;
     timeline.forEach((item,i)=>{
       const scenes=byEntry.get(item.id)||[];
-      const signature=JSON.stringify([item.status,item.canvas_turn,item.revision,item.answers,item.error,scenes.map(s=>s.id)]);
+      const signature=JSON.stringify([item.status,item.revision,item.answers,item.error,scenes.map(s=>s.id)]);
       const old=turns.get(item.id);
       if(old?.signature===signature)return;
       const row=item.workflow==='reflection'?reflectionTurn(item):diaryTurn(item,scenes);
@@ -800,10 +491,6 @@ window.Journal=(()=>{
     $('journalTitle').textContent=open?'이야기 보관함':'이야기 대화';
     $('toggleLibrary').textContent=open?'대화로 돌아가기':'보관함';
     $('toggleLibrary').setAttribute('aria-expanded',String(open));
-    if(data?.id===book){
-      if(open)calendarView='month';
-      renderCalendar();
-    }
   }
   $('toggleLibrary').onclick=()=>showLibrary($('journalLibrary').hidden);
   $('cancelAnswer').onclick=()=>{setReply(null);$('diaryWords').focus();};
@@ -815,11 +502,9 @@ window.Journal=(()=>{
   };
   $('openHistory').onclick=()=>{$('journalHistory').open=!$('journalHistory').open;if($('journalHistory').open)$('journalHistory').scrollIntoView({block:'start',behavior:'smooth'});};
   $('journalNav').onclick=show;$('newNotebook').onclick=()=>action(createBook);$('diaryForm').onsubmit=submit;$('diaryPicture').onchange=()=>{$('diaryFileName').textContent=$('diaryPicture').files[0]?.name||'';$('diaryRemove').hidden=!$('diaryPicture').files.length;updateComposer();};$('diaryRemove').onclick=clearFile;
-    function setPeriod(){const now=new Date(),month=$('reflectPeriod').value==='quarter'?Math.floor(now.getMonth()/3)*3:now.getMonth();if($('reflectPeriod').value==='custom')return;$('reflectFrom').value=`${now.getFullYear()}-${String(month+1).padStart(2,'0')}-01`;$('reflectTo').value=today();}
-  $('diaryDay').value=today();setPeriod();$('reflectPeriod').onchange=setPeriod;
-  for(const id of ['reflectFrom','reflectTo'])$(id).onchange=()=>{$('reflectPeriod').value='custom';};
+  $('diaryDay').value=$('reflectTo').value=today();
   $('reflectionForm').onsubmit=e=>{e.preventDefault();openReflectionLayout({first_day:$('reflectFrom').value,last_day:$('reflectTo').value});};
-  setInterval(()=>{if(screen==='journal'&&(running()||activeCalendar())&&!document.hidden)refresh();},1500);
+  setInterval(()=>{if(screen==='journal'&&running()&&!document.hidden)refresh();},1500);
   if(!['#gallery','#voxel'].includes(location.hash))show();
   return{show,showSource,makeDiaryGuide};
 })();

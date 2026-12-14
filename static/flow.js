@@ -7,7 +7,7 @@ const Flow=(()=>{
     {key:'question',name:'Listener',role:'부족한 맥락 질문',kind:'local',desc:'답변하면 Memory → Router로 다시 연결해요. 질문을 건너뛸 수도 있어요.',steps:[['question','질문 저장 · 사용자 답변 기다리기']]},
     {key:'review',name:'Reviewer',role:'이야기 묶음 정리',kind:'local',desc:'일기에서 확인한 내용으로 AI가 제안한 묶음을 저장하고 소재를 그려요.',steps:[['review','묶음과 장면 저장']]},
     {key:'journal_art',name:'Art',role:'투명 소재 그리기',kind:'image',desc:'확인한 내용만 같은 그림체의 투명 소재로 그려요. 크기와 비율에 따라 수십 개 조각으로 나눠요.',steps:[['journal_art','확인한 장면 생성 · 다음 장면 반복'],['journal_art.store','투명 소재 저장 · 크기에 따라 수십 조각 분할']]},
-    {key:'journal_save',name:'Keeper',role:'일기 저장 · 캔버스 배치',kind:'local',desc:'빈 주간 캔버스에 장면을 놓아요. 일곱 번째 일기를 저장하면 주간 배경을 그리기 시작해요.',steps:[['journal_save','일기 저장 · 주간 배치 · 완성 확인']]}
+    {key:'journal_save',name:'Keeper',role:'일기 저장',kind:'local',desc:'모든 장면이 완성됐는지 확인하고 일기를 저장해요.',steps:[['journal_save','장면 확인 · 저장']]}
   ];
   const reflectionTasks=[
     {key:'reflect_gather',name:'Memory',role:'기간 기록 모으기',kind:'local',desc:'선택 기간의 확인된 기록만 읽어요. 미완성 이야기 묶음도 포함해요.',steps:[['reflect_gather','기간 · 원문 · 출처 조각 확인']]},
@@ -15,19 +15,6 @@ const Flow=(()=>{
     {key:'reflect_plan',name:'Composer',role:'전체 회고 배치',kind:'vision',desc:'모든 이야기 묶음의 상징과 클릭 위치를 계획하고 누락을 검사해요. 사건 하나만 마무리할 때는 서버에서 처리해요.',steps:[['reflect_plan','구도 · 안내 위치 계획 · 묶음 누락 검사']]},
     {key:'reflect_art',name:'Patcher',role:'배경 생성 · 소재 합성',kind:'image',desc:'AI로 같은 그림체의 배경을 만들고 원본 소재들을 해당 위치에 합성해요. 소재 영역부터 1,536조각으로 조립해요.',steps:[['reflect_art.background','배경 이미지 생성 요청'],['reflect_art.compose','원본 합성 · 1,536조각 영역 배정']]},
     {key:'reflect_save',name:'Archivist',role:'회고와 출처 저장',kind:'local',desc:'그림의 번호를 누르면 해당 이야기와 원문으로 돌아갈 수 있어요.',steps:[['reflect_save','완성 그림 · 출처 연결 저장']]}
-  ];
-  const monthTasks=[
-    {key:'reflect_gather',name:'Memory',role:'네 주의 장면 모으기',kind:'local',desc:'이 달에 완성한 일기 28편에서 원본 장면을 가져와요.',steps:[['reflect_gather','이 달에 저장한 장면 확인']]},
-    {key:'month_themes',name:'Composer',role:'큰 주제 찾기',kind:'text',desc:'네 주에 걸쳐 이어지는 주제를 찾고 주마다 한두 장의 대표 그림을 골라요.',steps:[['month_themes','주제 묶음 확인 · 배치 계획 저장']]},
-    {key:'month_highlights',name:'Art',role:'주간 대표 그림 그리기',kind:'image',desc:'같은 주에 있었던 관련 일기 그림을 참고해 주제마다 한 장면을 새로 그려요.',steps:[['month_highlights.paint','대표 그림 생성 · 저장']]},
-    {key:'month_layout',name:'Arranger',role:'빈 캔버스에 배치',kind:'local',desc:'주제별로 장면을 놓고 그 위치를 배경 그리기 단계에 전달해요.',steps:[['month_layout','초안 배치 저장']]},
-    {key:'month_art',name:'Patcher',role:'주제별 월간 풍경 그리기',kind:'image',desc:'주별 대표 그림의 배치에 맞춰 배경을 그리고 한 풍경으로 합쳐요.',steps:[['month_art.background','월간 배경 그리기'],['month_art.compose','주제별 소재 합성']]},
-    {key:'reflect_save',name:'Archivist',role:'월간 그림 저장',kind:'local',desc:'한 달 그림과 주제별 일기를 함께 보관해요.',steps:[['reflect_save','한 달 그림 저장']]}
-  ];
-  const weekTasks=[
-    {key:'reflect_gather',name:'Memory',role:'확정한 주간 배치 읽기',kind:'local',desc:'그림의 위치를 불러와요.',steps:[['reflect_gather','주간 배치 확인']]},
-    {key:'week_art',name:'Patcher',role:'주간 배경 그리기',kind:'image',desc:'빈 캔버스에 놓인 장면에 맞춰 배경을 그려요.',steps:[['week_art.background','배경 그리기'],['week_art.compose','원본 장면 합성']]},
-    {key:'reflect_save',name:'Archivist',role:'주간 그림 저장',kind:'local',desc:'확정한 위치에 장면을 합친 주간 그림을 보관해요.',steps:[['reflect_save','주간 그림 저장']]}
   ];
   const agentTasks=[
     ['voxel_source','Canvas','완성 그림과 일기 불러오기','browser'],
@@ -51,7 +38,7 @@ const Flow=(()=>{
     {key:'reflect_manual',name:'Arranger',role:'확정한 배치 불러오기',kind:'local',desc:'캔버스에서 확정한 소재와 위치를 그대로 사용해요.',steps:[['reflect_manual','확정 소재와 좌표 읽기']]},
     ...reflectionTasks.slice(3)
   ];
-  const labels=new Map([...agentTasks,...voxelTasks,...weekTasks,...monthTasks,...journalTasks,...reflectionTasks,...manualReflectionTasks].flatMap(t=>[[t.key,t.role],...t.steps]));
+  const labels=new Map([...agentTasks,...voxelTasks,...journalTasks,...reflectionTasks,...manualReflectionTasks].flatMap(t=>[[t.key,t.role],...t.steps]));
   const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
   function callType(kind){
     if(kind==='clip')return 'LangChain · CLIP';
@@ -77,12 +64,12 @@ const Flow=(()=>{
       if(activeKey&&activeKey!==previousActive)c.card.open=t.key===activeKey;
       for(const row of c.rows){const e=latest(row.key),state=e?.status||(historyMissing?'unknown':'waiting');row.row.className=state;row.dot.textContent={running:'●',done:'✓',error:'!',waiting:'○',unknown:'·'}[state];row.status.textContent=texts[state];
         if(e&&state==='done'){const start=events.find(v=>v.node===row.key&&v.status==='running');if(start)row.status.textContent=(e.at-start.at<.1?'0.1초 미만':(e.at-start.at).toFixed(1)+'초')+' · 완료';}}
-      if(c.branch)c.branch.textContent=current?.workflow==='month'?'주별 대표 그림 → 월간 배치 ↓':current?.workflow==='journal'?'답변 → 다시 연결 ↺ · 묶음 정리 → 그림 생성 ↓':current?.workflow==='reflection'?(current.placements?'배경과 원본 합성 → 저장 ↓':'각 묶음 그림 → 자유로운 한 장의 회고 ↓'):current?.workflow==='week'?'주간 배경과 소재 합성 ↓':'답변 → 다시 연결 ↺ · 묶음 정리 → 그림 생성 ↓';
+      if(c.branch)c.branch.textContent=current?.workflow==='journal'?'답변 → 다시 연결 ↺ · 묶음 정리 → 그림 생성 ↓':current?.workflow==='reflection'?(current.placements?'배경과 원본 합성 → 저장 ↓':'각 묶음 그림 → 자유로운 한 장의 회고 ↓'):'답변 → 다시 연결 ↺ · 묶음 정리 → 그림 생성 ↓';
     });previousActive=activeKey;
     el('flowAgent').textContent=mode==='chat'?'Codex 요청 모드':mode==='openai'?'OpenAI API 모드':'시연 모드';
-    el('flowSummary').textContent=current?.workflow==='week'?'LangGraph · 확정한 배치로 주간 그림 그리기':current?.workflow==='month'?'LangGraph · 주제별 한 달 그림':current?.workflow==='journal'?'LangGraph · 사건을 잇는 일기\n기억 → 분류 → 질문/확인 → 장면 생성':current?.workflow==='reflection'?(current.placements?'LangGraph · 직접 배치한 이야기 그림\n소재 확인 → 확정 배치 → 배경·합성 → 저장':'LangGraph · 사건별 그림에서 기간 회고로\n기간 수집 → 사건별 그림 → 전체 배치 → 통합'):'LangGraph · 사건을 잇는 일기';
+    el('flowSummary').textContent=current?.workflow==='journal'?'LangGraph · 사건을 잇는 일기\n기억 → 분류 → 질문/확인 → 장면 생성':current?.workflow==='reflection'?(current.placements?'LangGraph · 직접 배치한 이야기 그림\n소재 확인 → 확정 배치 → 배경·합성 → 저장':'LangGraph · 사건별 그림에서 기간 회고로\n기간 수집 → 사건별 그림 → 전체 배치 → 통합'):'LangGraph · 사건을 잇는 일기';
     const sub=events.filter(e=>e.status==='running'&&e.node.includes('.')&&!events.some(v=>v.node===e.node&&v.at>=e.at&&v.status!=='running')).at(-1);
-    el('flowStatus').textContent=current?.error||(historyMissing?'이전 작업의 상세 기록은 남아 있지 않아요. 새 요청부터 실시간으로 표시해요.':active?(labels.get(sub?.node)||tasks[stage]?.role||'준비')+' 진행 중':current?.workflow==='journal'?(current.status==='question'?'답변하거나 질문을 건너뛰어 주세요.':current.status==='review'?'제안된 묶음과 내용을 확인해 주세요.':current.status==='done'?'이야기를 저장했어요. 원하는 날 다시 이어갈 수 있어요.':'일기를 보내면 실행 흐름이 나타나요.'):current?.status==='layout'?'그림을 옮긴 뒤 배경 만들기를 눌러 주세요.':current?.workflow==='week'?'주간 그림을 저장했어요.':current?.workflow==='month'?(current.status==='ready'?'한 달 그림을 저장했어요.':'한 달의 주제를 모을 준비가 됐어요.'):current?.workflow==='reflection'?'회고 그림을 저장했어요.':'이야기를 보내면 실행 중인 노드가 반짝여요.');
+    el('flowStatus').textContent=current?.error||(historyMissing?'이전 작업의 상세 기록은 남아 있지 않아요. 새 요청부터 실시간으로 표시해요.':active?(labels.get(sub?.node)||tasks[stage]?.role||'준비')+' 진행 중':current?.workflow==='journal'?(current.status==='question'?'답변하거나 질문을 건너뛰어 주세요.':current.status==='review'?'제안된 묶음과 내용을 확인해 주세요.':current.status==='done'?'이야기를 저장했어요. 원하는 날 다시 이어갈 수 있어요.':'일기를 보내면 실행 흐름이 나타나요.'):current?.workflow==='reflection'?'회고 그림을 저장했어요.':'이야기를 보내면 실행 중인 노드가 반짝여요.');
     if(current?.workflow==='voxel'&&current.agent){
       el('flowSummary').textContent='LangGraph · 그림 분석 → 병렬 설계 → 조립 → 검토 → 저장';
       el('flowStatus').textContent=current.error||(active?tasks[stage]?.role:'저장된 에이전트 월드를 열었어요.');
@@ -114,5 +101,5 @@ const Flow=(()=>{
   function toggle(open){el('flowPanel').hidden=!open;el('flowToggle').setAttribute('aria-expanded',String(open));document.body.classList.toggle('flow-open',open);if(open){render();refresh();el('flowClose').focus();}else el('flowToggle').focus();}
   el('flowToggle').onclick=()=>toggle(el('flowPanel').hidden);el('flowClose').onclick=()=>toggle(false);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!el('flowPanel').hidden)toggle(false);});el('logout').onclick=async()=>{const r=await fetch('/api/logout',{method:'POST'});if(r.ok)location.reload();};
   fetch('/api/status').then(r=>r.json()).then(s=>{mode=s.mode;render();}).catch(()=>{});
-  return{update(b){const next=b.workflow==='voxel'?(b.agent?agentTasks:voxelTasks):b.workflow==='week'?weekTasks:b.workflow==='month'?monthTasks:b.workflow==='journal'?journalTasks:b.workflow==='reflection'?(b.placements?manualReflectionTasks:reflectionTasks):journalTasks;if(tasks!==next){tasks=next;cards=[];previousActive='';}if(tasks===voxelTasks||current?.workflow==='voxel'||current?.run_id!==b.run_id){events=[];previousActive='';historyMissing=false;}if(b.workflow==='voxel')events=b.events;current=b;render();},refresh};
+  return{update(b){const next=b.workflow==='voxel'?(b.agent?agentTasks:voxelTasks):b.workflow==='journal'?journalTasks:b.workflow==='reflection'?(b.placements?manualReflectionTasks:reflectionTasks):journalTasks;if(tasks!==next){tasks=next;cards=[];previousActive='';}if(tasks===voxelTasks||current?.workflow==='voxel'||current?.run_id!==b.run_id){events=[];previousActive='';historyMissing=false;}if(b.workflow==='voxel')events=b.events;current=b;render();},refresh};
 })();

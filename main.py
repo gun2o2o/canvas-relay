@@ -39,7 +39,7 @@ app.include_router(voxel_vision.router)
 
 @app.get("/api/flow")
 def flow(workflow: str = 'journal'):
-    graphs={'journal':journal_studio.GRAPH,'reflection':journal_studio.REFLECTION_GRAPH,'month':journal_studio.MONTH_GRAPH,'week':journal_studio.WEEK_GRAPH}
+    graphs={'journal':journal_studio.GRAPH,'reflection':journal_studio.REFLECTION_GRAPH}
     graphs['voxel_agent']=journal_studio.voxel_agent.GRAPH
     if workflow == "voxel":
         graph = voxel_vision.GRAPH.get_graph()

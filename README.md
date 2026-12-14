@@ -4,10 +4,6 @@
 날짜가 연속되지 않아도 같은 이야기를 이어갈 수 있습니다. AI가 제안한 분류는
 사용자가 확인하고 수정한 뒤 그림으로 저장합니다. 화풍은 `assets/landscape-style.png`를 참조합니다.
 
-[PC 시연 영상 · 주별 대표 그림으로 완성한 한 달 (55초)](output/playwright/diary-weekly-highlights-ai-pc.mp4)
-
-28번째 일기를 입력하면 네 번째 주간 그림이 완성됩니다. AI가 주별로 1장·2장·1장·2장의 대표 그림을 새로 그려 한 달 풍경으로 합칩니다. 우측 패널에서 실행 중인 노드를 볼 수 있으며, 각 생성 대기는 2초로 줄였습니다.
-
 ## 감정 갤러리와 복셀 월드
 
 대화(`#journal`), 희로애락 갤러리(`#gallery`), 복셀 월드(`#voxel`)는 같은 기록장을 사용합니다. 대화 탭의 ☰ → 기록장 설정에서 기록장을 선택합니다. 예전 시연 주소로 접속해도 기록장이 바뀌지 않습니다. `?demo=moods`로 접속하면 서버에 남아 있는 희로애락 시연 기록장을 설정의 선택 목록에만 추가합니다. 구형 타일·바구니와 공유 갤러리는 서비스에서 제거했으며 기존 데이터베이스의 저장 자료는 유지합니다.
@@ -45,14 +41,11 @@ docker compose up --build -d --wait
 1. **이야기** 탭에서 날짜와 일기(최대 4,000자), 선택적으로 그림 한 장을 입력합니다.
    JPG·PNG·WEBP, 5MB까지 지원합니다. 줄바꿈은 일반 일기처럼 사용합니다.
 2. **Memory → Router**가 이 기록장의 기존 묶음과 각 묶음의 최근 기록을 함께 읽습니다.
-   긴 일기는 여러 장면으로 나눌 수 있고, 주제 개수나 첫 주 수집 기간을 강제하지 않습니다.
+   긴 일기는 여러 장면으로 나눌 수 있고, 주제 개수나 수집 기간을 강제하지 않습니다.
 3. 맥락이 부족하면 **Listener**가 중립적인 질문 하나를 보여 줍니다.
    답하면 기존 원문·답변·기억으로 다시 분류합니다. 질문은 건너뛸 수도 있습니다.
 4. 웹에서 작성한 일기는 분류 근거를 검증한 뒤 Reviewer가 묶음과 장면을 저장합니다.
-5. **Art → Keeper**가 투명 소재를 그리고 대화에 주간 캔버스를 바로 표시합니다. 각 장면은 48열 × 32행 격자에서 그림의 색이 닿는 조각만 모아 표시합니다. 투명한 여백과 그림 안쪽의 빈 공간에만 있는 조각은 빠집니다. 그림을 옮기면 새 위치의 이음매에 맞춰 조각을 다시 고릅니다. 마우스·터치로 끌거나 방향키로 옮긴 뒤 **배치 저장**을 누르면 다음 일기에서도 옮긴 자리를 유지합니다. AI는 저장된 위치에 맞춰 배경을 그리고 서버가 원본 소재를 합성합니다. 그림이 준비되면 장면은 제자리에 머물고 배경 조각이 왼쪽 위에서 오른쪽 아래로 채워집니다. 마지막에는 이음매가 사라져 한 장의 풍경이 남습니다.
-   그림이 완성된 일기 7편이 한 주입니다. 한 일기에 여러 장면이 있어도 한 편으로 세며, 일곱 번째 일기의 장면이 저장되면 주간 배경을 자동으로 그립니다.
-   완성된 주간 그림 네 장이 저장되면 AI가 28편의 장면을 관계·활동 등 한 달의 큰 주제로 다시 묶습니다. 각 주에서 대표 주제를 한두 개 고르고, 같은 주제의 원본 그림들을 참고해 대표 그림을 한 장씩 새로 그립니다. 월간 캔버스에는 대표 그림 4~8장이 놓입니다. 이 배치에 맞춰 월간 배경도 자동으로 완성하며, 각 주제를 펼치면 해당 주차와 일기를 확인할 수 있습니다. **보관함**에서 이전 주와 달의 그림을 다시 볼 수 있습니다. 완성 그림을 눌러 크게 열면 PNG로 저장할 수 있습니다.
-   새로운 일기는 완성 순서로 집계하고, 기존 기록은 처음 한 번 일기 날짜순으로 정리합니다.
+5. **Art → Keeper**가 투명 소재를 그립니다. 모든 장면이 저장되면 일기를 완료하고 대화에 그림을 표시합니다. 감정별 풍경은 갤러리에서 확인합니다.
 6. 이야기 묶음을 열어 날짜별 기록을 확인합니다. 4개/9개를 채우지 않아도 보관되며,
    하나만 있어도 **지금까지의 이야기로 그림 만들기**를 선택할 수 있습니다.
    장면은 같은 그림체의 투명 소재로 생성됩니다. 서버가 소재의 비율·투명 영역에 맞춰
@@ -75,7 +68,7 @@ flowchart TD
   question -. 건너뛰기 .-> art
   review --> art[Art · 확인한 장면 생성]
   art -->|다음 장면| art
-  art --> keeper[Keeper · 일기 저장 및 주간·월간 배치]
+  art --> keeper[Keeper · 장면 확인 및 일기 저장]
 ```
 
 ## 사건별 그림과 기간 회고
@@ -102,7 +95,7 @@ flowchart TD
 
 - 일기 제출/추가 답변: LangChain 구조화 분류 1회.
 - 사용자 확인: 확인된 장면 수만큼 이미지 생성. 실패 후에는 미생성 장면만 재시도.
-- 일기 7편마다 주간 배경을 1회 생성합니다. 완성된 주간 그림 4장마다 월간 주제 분류 1회, 주별 대표 그림 생성 4~8회, 월간 배경 생성 1회를 자동 실행합니다.
+- 감정별 새 구도를 계획하고 배경이 생성되면 복셀 에이전트가 장면을 분석하고 지형·모형·동작을 병렬로 설계한 뒤 렌더 결과를 검토합니다.
 - 직접 배치 회고: 확정한 좌표를 읽고 배경 이미지 1회 생성.
 - 자동 사건 회고: 소재가 여러 개면 `motif_layout` 시각 배치 1회 + 배경 이미지 1회.
 - 자동 기간 회고: 여러 소재를 가진 묶음별 배치 1회 + 전체 구도 분석 1회 + 배경 이미지 1회.
@@ -112,7 +105,7 @@ flowchart TD
 - Chat 모드: `diary_route`, `motif_layout`, `reflection_plan`, `paint` 작업으로 전달합니다.
   자세한 작업자 프로토콜은 [PUZZLE_WORKER.md](PUZZLE_WORKER.md)에 있습니다.
 
-`GET /api/flow?workflow=journal|reflection|week|month|voxel_agent|voxel`로 실제 그래프를 확인할 수 있습니다.
+`GET /api/flow?workflow=journal|reflection|voxel_agent|voxel`로 실제 그래프를 확인할 수 있습니다.
 실행 기록은 로그인 세션별로 접근하며 원문/이미지를 넣지 않습니다. 현재 메모리에 1시간
 보관되어 재시작 후에는 기록 없음으로 표시됩니다. 원문·질문·답변·분류 제안은 SQLite에 남습니다.
 
@@ -157,7 +150,7 @@ docker run --rm -e STORY_MODE=demo -e STUDIO_PASSWORD=test-suite-only \
 ## 전체 실행 흐름
 
 주황색은 AI 호출, 보라색은 소재가 여러 개이거나 기간 회고일 때 조건부 AI 호출, 점선은 사용자 조작으로 다시 시작하는 흐름입니다.
-브라우저는 마법 효과와 조각의 자동 조립을 표시합니다. LangGraph는 모델 작업을 순차 실행합니다.
+브라우저는 마법 효과와 조각의 자동 조립을 표시합니다. 복셀 월드의 지형·모형·동작 노드는 병렬로 실행합니다.
 
 ```mermaid
 flowchart TD
@@ -172,16 +165,26 @@ flowchart TD
   REVIEW --> ART
   CONFIRM --> ART["illustrate() · 확인된 장면 생성"]
   ART -->|미생성 장면 있음| ART
-  ART -->|모두 저장| DONE["finish_entry() · 주간 그림 저장"]
-  DONE -->|일기 7편| WPAINT["calendar_art() · AI 주간 배경 생성"]
-  WPAINT --> WSAVE["reflect_save() · 주간 그림 저장"]
-  WSAVE -->|주간 그림 4장 저장| MONTH["month_themes() · AI 주제 재분류"]
-  MONTH --> HIGHLIGHTS["paint_month_highlights() · AI 주별 대표 그림 1~2장 생성"]
-  HIGHLIGHTS --> EDIT["prepare_month_layout() · 월간 대표 그림 4~8장 배치"]
-  EDIT --> MPAINT["calendar_art() · AI 월간 배경 생성"]
-  MPAINT --> MSAVE["reflect_save() · 월간 그림 저장"]
-  WSAVE --> CANVAS["브라우저 · 배경 자동 조립 후 완성 그림 표시"]
-  MSAVE --> CANVAS
+  ART -->|모두 저장| DONE["finish_entry() · 장면 검증과 일기 저장"]
+  DONE --> GROUP["groupScenes() · 희로애락 분류"]
+  GROUP --> LOOKUP["mood_canvas() · 그림 버전 확인"]
+  LOOKUP -->|새 구도 필요| ARRANGE["plan_mood() · AI 배치"]
+  ARRANGE -. 처음 합치기 .-> BG["paint_mood() · AI 배경 생성"]
+  ARRANGE -->|기존 그림에 새 소재 추가| EXPAND["paint_expansion() · 중복 방지"]
+  EXPAND --> BG
+  LOOKUP -->|저장된 배경| ISLAND["복셀 월드 조회"]
+  BG --> ISLAND
+  ISLAND -->|생성 필요| VISION["vision · 장면 분석"]
+  VISION --> TERRAIN["terrain · 지형"]
+  VISION --> MODELS["models · 입체 모형"]
+  VISION --> MOTION["motion · 행동"]
+  TERRAIN & MODELS & MOTION --> ASSEMBLE["assemble · 월드 조립"]
+  ASSEMBLE --> CHECK["review · 원본과 비교"]
+  CHECK -->|보정 필요| REVISE["revise · 보정 적용"]
+  CHECK -->|통과| SHOW["타입 B 월드 재생"]
+  REVISE --> SHOW
+  ISLAND -->|이미 저장됨| SHOW
+  GROUP -->|배경 미완성 또는 월드 생성 실패| LOCAL["로컬 복셀 미리보기"]
   DONE --> BASKET["소재를 수십 조각으로 분할 · 브라우저 바구니에 모으기"]
   BASKET -. 눌러 펼치기 .-> SOURCE["원래 그림 · 원문 · 질문과 답변"]
   DONE -. 다른 날짜에 이어 쓰기 .-> ADD
@@ -206,11 +209,11 @@ flowchart TD
   RR -. 재실행 .-> GATHER
   classDef ai fill:#fff0db,stroke:#ea8800,color:#713f12;
   classDef conditional fill:#f3e8ff,stroke:#9333ea,color:#581c87;
-  class MONTH,HIGHLIGHTS,WPAINT,MPAINT,ROUTE,ART,FINAL ai;
+  class ARRANGE,BG,VISION,TERRAIN,MODELS,MOTION,CHECK,ROUTE,ART,FINAL ai;
   class EVENTS,PLAN conditional;
 ```
 
 회의의 초기 제안이 서로 달랐던 부분은 이후 합의와 사용자 선택을 기준으로 적용했습니다.
-첫 주 수집·네 가지 주제·다음 날 후속 사건·4/9개 기록을 강제하지 않습니다. 입력된 사실만으로
+네 가지 주제·다음 날 후속 사건·4/9개 기록을 강제하지 않습니다. 입력된 사실만으로
 그림을 완성하고 사건은 계속 이어 쓸 수 있습니다. 감정·화해·결말을 추정하거나 빈 칸을
 채우기 위해 사건을 만들지 않습니다. 조각 수는 화면에 보이는 그림의 분할 단위를 정합니다.

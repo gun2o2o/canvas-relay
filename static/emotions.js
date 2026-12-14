@@ -325,7 +325,7 @@ const EmotionGallery=(()=>{
   }
   async function collect(){
     const current=currentBook();
-    const mine=current?await api('/api/journal/books/'+encodeURIComponent(current)+'?resume=false'):null;
+    const mine=current?await api('/api/journal/books/'+encodeURIComponent(current)):null;
     return {next:groupScenes(mine),current};
   }
   function groupScenes(mine){

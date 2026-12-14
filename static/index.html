@@ -34,10 +34,8 @@
           <img src="/gallery-mark.svg" alt="" class="welcome-painting">
           <h2>오늘은 어떤 일이 있었어?</h2>
           <p>글이나 그림으로 들려줘. 같이 한 장면을 그려 보자.</p>
-          <p id="emptyPeriod" aria-live="polite"></p>
         </div>
         <div id="chatThread"></div>
-        <div id="chatCanvasMount"></div>
       </div>
       <form id="diaryForm" class="diary-form">
         <div id="answerContext" hidden><span id="answerPrompt"></span><button id="cancelAnswer" type="button">새 이야기 쓰기</button></div>
@@ -51,7 +49,6 @@
       </form>
     </div>
     <section id="journalLibrary" hidden aria-label="이야기 보관함">
-    <div id="libraryCanvasMount"></div>
     <section id="journalBasketPanel" class="journal-basket-panel" aria-label="이야기 조각 바구니" hidden>
       <div class="basket-filter"><select id="basketEvent" aria-label="바구니의 이야기 묶음"></select></div>
       <div id="journalBasketMount">
@@ -76,7 +73,7 @@
     <div id="journalReflections" class="journal-reflections"></div>
     <details id="reflectionOptions" class="quiet-details"><summary>기간 선택</summary>
     <section class="reflection-builder" aria-label="기간 돌아보기">
-      <form id="reflectionForm"><label>돌아볼 기간<select id="reflectPeriod"><option value="month">이번 달</option><option value="quarter">이번 분기</option><option value="custom">직접 고르기</option></select></label><label>시작일<input type="date" id="reflectFrom" required></label><label>마지막 날<input type="date" id="reflectTo" required></label><button id="reflectSend" class="primary">회고 그림 만들기</button></form>
+      <form id="reflectionForm"><label>시작일<input type="date" id="reflectFrom" required></label><label>마지막 날<input type="date" id="reflectTo" required></label><button id="reflectSend" class="primary">회고 그림 만들기</button></form>
     </section></details>
     <details id="journalHistory" class="quiet-details"><summary>지난 이야기</summary>    <div class="journal-section-title"><h2>이어지는 이야기</h2><span id="eventCount"></span></div>
 
