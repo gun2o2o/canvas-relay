@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>이야기섬 · LangGraph 구조도</title>
+<style>
+:root{--ink:#172a35;--muted:#536777;--line:#dce3e8;--brand:#175d54;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#f5f7f8;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,h3,p,dl,dd{margin:0}
+button,select{font:inherit;color:inherit;cursor:pointer}
+button{border:none;padding:0;background:none}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #3b80d4;outline-offset:3px}
+code,.mono{font: .92em var(--mono);overflow-wrap:anywhere}
+header{background:white;border-bottom:1px solid var(--line)}
+.wrap{width:min(1510px,95%);margin:auto}
+.mast,.tools,nav,.legend,.key,.tool,.tab,.brand,.row,.line-key{display:flex;align-items:center}
+.mast{justify-content:space-between;padding:22px 0 16px;gap:16px;flex-wrap:wrap}
+.brand{gap:13px}
+.mark{display:grid;grid-template-columns:repeat(2,15px);grid-template-rows:repeat(2,15px);gap:3px;flex:none}
+.mark i{background:#428867;border-radius:7px 7px 2px 7px}
+.mark i:nth-child(2){background:#edac54;transform:rotate(90deg)}
+.mark i:nth-child(3){background:#81abc6;transform:rotate(270deg)}
+.mark i:nth-child(4){background:#9b94c9;transform:rotate(180deg)}
+h1{font-size:22px;letter-spacing:-.04em;font-weight:730}
+h1 span{font-weight:480;margin-left:8px;color:#3d5161}
+.tools{gap:8px}
+.tool{border:1px solid #d3dde2;border-radius:8px;padding:8px 14px;gap:7px;background:white;font-weight:600;font-size:14px}
+.tool:hover{background:#f0f5f5}
+.tool svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round}
+nav{gap:24px;flex-wrap:wrap}
+.tab{padding:10px 2px 12px;position:relative;font-weight:570;color:var(--muted);gap:6px}
+.tab:hover,.tab[aria-current],select.active{color:var(--brand)}
+.tab[aria-current]{font-weight:750}
+.tab[aria-current]:after{content:"";height:3px;background:var(--brand);position:absolute;bottom:-1px;left:0;right:0;border-radius:2px}
+main{padding:20px 0 30px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px}
+.legend{gap:10px 22px;flex-wrap:wrap;font-size:13px;font-weight:550;color:#394f5f}
+.key,.line-key{gap:7px}
+.key i{width:13px;height:13px;background:var(--bg);border:1.4px solid var(--stroke);border-radius:4px}
+.line-key i{height:0;width:26px;border-top:1.6px solid #667789;position:relative;margin-right:3px}
+.line-key i:after{content:"";position:absolute;top:-4px;right:-3px;border-left:6px solid #667789;border-block:3.5px solid transparent}
+.line-key.conditional i{border-top:2px dashed #315da5}
+.line-key.conditional i:after{border-left-color:#315da5}
+.hint,footer{font-size:13px;color:var(--muted)}
+.board{background:white;border:1px solid #d7e0e5;border-radius:14px;box-shadow:0 2px 4px #1d354005;overflow:hidden}
+.graph-row{display:grid;grid-template-columns:424fr 422fr 486fr}
+.graph-row+.graph-row{grid-template-columns:1fr 1fr;border-top:1px solid var(--line)}
+.lane{position:relative;min-width:0;display:flex;flex-direction:column}
+.lane+.lane{border-left:1px solid var(--line)}
+.lane-title{background:#fafbfc;border-bottom:1px solid var(--line);padding:13px 4px 10px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%}
+.lane-title:hover{background:#f0f6f5}
+.lane-title b{font-size:17px;letter-spacing:-.03em}
+.lane-title small{font-size:13px;color:var(--muted)}
+.lane-title b span{font:600 13px var(--mono);color:#598176;margin-right:8px;vertical-align:2px}
+.lane:nth-child(2):before,.lane:nth-child(3):before{content:"→";position:absolute;top:24px;left:-13px;color:#3c776f;background:white;border:1px solid #cfdfdc;width:24px;height:24px;line-height:22px;font-size:16px;text-align:center;border-radius:50%;pointer-events:none;z-index:1}
+.lane:last-child .lane-title{background:#f6f7fa}
+.drawing{display:flex;justify-content:center;align-items:center;flex:1;background-image:radial-gradient(circle,#e7edf2 .7px,transparent .85px);background-size:17px 17px}
+.scheme{display:block;width:100%;overflow:visible}
+#overview .scheme{max-width:var(--cap)}
+#panel{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(345px,1fr);min-height:615px}
+#panel .drawing{padding:16px 10px;border-right:1px solid var(--line)}
+#panel .scheme{max-width:var(--cap)}
+aside{padding:clamp(20px,2.4vw,40px)}
+.kicker,.source{font:13px/1.6 var(--mono);color:var(--muted)}
+h2{font-size:23px;letter-spacing:-.04em;line-height:1.35;margin:6px 0 10px}
+.summary{color:#41596a;font-size:15px;margin-bottom:18px}
+.block{border-top:1px solid var(--line);margin-top:21px;padding-top:21px}
+.badge{background:var(--bg);color:var(--tone);border:1px solid var(--stroke);font-size:12px;padding:2px 8px;border-radius:6px;font-weight:650}
+.row{gap:8px;flex-wrap:wrap}
+h3{line-height:1.4;letter-spacing:-.025em;font-size:20px;margin:10px 0 4px}
+aside .source{font-size:13px}
+#description{margin:12px 0 15px}
+dt{color:var(--muted);font-size:13px;font-weight:650}
+dl{display:grid;grid-template-columns:66px 1fr;gap:9px 8px;font-size:14px;align-items:baseline}
+dd{min-width:0}
+select{max-width:100%}
+.next{color:#174e85;text-align:left;font-family:var(--mono);font-size:13px;line-height:1.7;border-bottom:1px dotted #9bb6d1}
+.next:hover{color:#0b3666;border-color:#0b3666}
+.exit+.exit{margin-top:5px}
+.note-title{font-size:14px;margin-bottom:6px}
+.note p{color:#445965;font-size:14px}
+.note p+p{margin-top:6px}
+.footnotes{display:grid;grid-template-columns:repeat(2,1fr);margin-top:16px;padding:0 3px;gap:14px 24px;font-size:14px;color:#415663}
+.footnotes b{display:block;margin-bottom:3px;font-size:14px;color:#263e4d}
+footer{margin-top:18px;padding-top:12px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:baseline;gap:6px 14px;flex-wrap:wrap}
+footer a{color:var(--muted);text-underline-offset:3px}
+[hidden]{display:none!important}
+@media(min-width:1100px) and (max-width:1260px){
+ .wrap{width:98%}.hint{display:none}.lane-title small{font-size:12px}
+}
+@media(max-width:1099px){
+ .graph-row,.graph-row+.graph-row{grid-template-columns:1fr 1fr}
+ .lane:nth-child(3){border-left:none}
+ .lane:nth-child(n+3){border-top:1px solid var(--line)}
+ .lane:nth-child(3):before{display:none}
+ #overview .scheme{max-height:650px}
+ nav{gap:6px 18px}.hint{display:none}
+}
+@media(max-width:820px){
+ #panel{grid-template-columns:1fr}#panel .drawing{border-right:0;border-bottom:1px solid var(--line)}
+ #panel .scheme{max-height:650px}
+ .footnotes{grid-template-columns:1fr}
+ .tool{font-size:13px;padding:7px 10px}
+}
+@media(max-width:740px){
+ .graph-row,.graph-row+.graph-row{grid-template-columns:1fr}.lane+.lane{border-left:none;border-top:1px solid var(--line)}
+ .lane:nth-child(2):before{display:none}
+ .wrap{width:94%}
+ nav{gap:0 16px;font-size:14px}
+ .mast{padding:15px 0 8px;gap:10px}
+ .brand{gap:9px} h1{font-size:20px}
+ .legend{gap:7px 12px;font-size:12px}
+ .tab{padding:8px 0}
+ #panel .drawing{padding:12px 0}
+ #overview .scheme,#panel .scheme{max-height:615px}
+ main{padding-top:14px}
+}
+@media print{
+ @page{size:A4 landscape;margin:9mm}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ body{background:white;font-size:12px}
+ .wrap{width:100%}
+ nav,.tools,.hint,footer,.footnotes{display:none}
+ .mast{padding:0 0 6px}
+ h1{font-size:17px}.mark{transform:scale(.8)}
+ main{padding:8px 0}.bar{margin-bottom:8px}
+ .graph-row{display:grid;grid-template-columns:424fr 422fr 486fr}
+.graph-row+.graph-row{grid-template-columns:1fr 1fr;border-top:1px solid var(--line)}
+ .lane+.lane{border-left:1px solid var(--line);border-top:0}
+ .lane:nth-child(2):before,.lane:nth-child(3):before{display:block;top:13px}
+ .lane-title{padding:5px 2px}.lane-title b{font-size:14px}.lane-title small{font-size:11px}
+ #panel{min-height:0;grid-template-columns:45fr 55fr}
+ .drawing{background:none!important}
+ #panel .drawing{padding:0}
+ #panel .scheme{max-height:590px}
+ #panel aside{padding:12px 18px;line-height:1.42}
+ #panel .summary{margin-bottom:10px}
+ #panel .note-title{font-size:12px}
+ #panel #description{margin:9px 0}
+ #panel dl{gap:6px 8px}
+ #panel dt{font-size:12px}
+ aside h2{font-size:18px}aside h3{font-size:16px}
+ aside .block{margin-top:12px;padding-top:12px}
+ aside p,.summary,aside .note p,aside dl,aside .source,aside .next{font-size:12px}
+ .board{break-inside:avoid;box-shadow:none}
+}
+.graph-row+.graph-row .lane:before{display:none}
+#info dd a{color:var(--brand);text-underline-offset:3px}
+@media screen and (max-width:1100px){
+ .graph-row:first-child .lane:last-child{grid-column:1/-1}
+ .graph-row .lane:before{display:none}
+}
+@media print{
+ #overview{overflow:visible;border:0;break-inside:auto}
+ .graph-row{break-inside:avoid}
+ .graph-row+.graph-row{break-before:page}
+ .graph-row .scheme{max-height:138mm}
+ .graph-row+.graph-row .scheme{max-height:155mm}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div class="mast">
+   <div class="brand"><div class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div><h1>이야기섬 <span>LangGraph 구조도</span></h1></div>
+   <div class="tools">
+    <button class="tool" id="download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>SVG 저장</button>
+    <button class="tool" id="print"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h1"/></svg>인쇄 / PDF</button>
+   </div>
+  </div>
+  <nav aria-label="그래프 선택">
+   <button class="tab" data-page="all">전체 흐름</button>
+   <button class="tab" data-page="journal">일기</button>
+   <button class="tab" data-page="gallery">희로애락 갤러리</button>
+   <button class="tab" data-page="voxel_agent">복셀 월드</button>
+   <button class="tab" data-page="reflection">사건·기간 회고</button>
+   <button class="tab" data-page="voxel">로컬 복셀 분석</button>
+  </nav>
+ </div>
+</header>
+<main class="wrap">
+ <div class="bar">
+  <div class="legend" id="legend"></div>
+  <p class="hint" id="hint">노드를 누르면 함수와 분기 조건을 볼 수 있습니다.</p>
+ </div>
+ <div class="board" id="overview" aria-label="일기와 감정 갤러리, 복셀 월드 및 기록장 그래프"></div>
+ <section class="board" id="panel" hidden>
+  <div class="drawing" id="single"></div>
+  <aside id="info" aria-live="polite" aria-atomic="true"></aside>
+ </section>
+ <div class="footnotes" id="notes">
+  <div><b>감정별 풍경</b>첫 배경은 직접 합칩니다. 이후 같은 감정에 그림이 추가되면 전체 배치와 배경을 갱신합니다.</div>
+  <div><b>복셀 월드</b>완성한 풍경에서 지형·모형·동작을 병렬로 설계합니다. 검토를 마친 월드는 감정별로 저장합니다.</div>
+  <div><b>로컬 미리보기</b>배경을 만들기 전이거나 에이전트 생성이 실패하면 소재별 로컬 분석을 사용합니다.</div>
+  <div><b>사건·기간 회고는 따로 실행</b>사용자가 원하는 사건이나 기간을 고릅니다. 직접 배치한 좌표가 있으면 자동 배치 단계를 건너뜁니다.</div>
+ </div>
+ <footer><span id="scope"></span><span>코드 기준 <a href="https://github.com/gun2o2o/canvas-relay/tree/7122046d0ea764326347ea9290bc38fc8f4e945c" target="_blank" rel="noopener"><code>7122046</code></a></span></footer>
+</main>
+<script>
+'use strict';
+const types = {
+  browser:['브라우저','#eaf3ff','#8eb5e3','#204e8c'],
+  onnx:['로컬 AI','#f7f2e9','#bfaa81','#685233'],
+  local: ['서버 처리','#ffffff','#aebfcb','#294254'],
+  model: ['AI 분석·설계','#fff1db','#dea358','#87500e'],
+  image: ['AI 이미지 생성','#ddf5ee','#61aa97','#115c4f'],
+  optional: ['조건부 AI 분석','#f1eafb','#ad91d5','#634390']
+};
+const rows=[['journal','gallery','voxel_agent'],['reflection','voxel']];
+const currentGraphs=rows.flat();
+const graphs={};
+const S='__start__', E='__end__';
+const N=(id,x,y,w,role,fn,line,label,kind,description,call='')=>
+ ({id,x,y,w,h:58,role,fn,line,label,kind,description,call});
+const terminal=(id,x,y)=>({id,x,y,w:86,h:30,label:id===S?'START':'END'});
+const edge=(from,to,condition='',path='',label='',lx=0,ly=0,rotate=false)=>
+ ({from,to,condition,path,label,lx,ly,rotate});
+const graph=(key,options,nodes,edges)=>{
+ graphs[key]={file:'journal_studio.py',height:648,...options,nodes,edges,lookup:Object.fromEntries(nodes.map(n=>[n.id,n]))};
+};
+const callText='LangChain · ChatOpenAI.with_structured_output()';
+const callImage='OpenAI Images · images.edit()';
+const repo='https://github.com/gun2o2o/canvas-relay/blob/7122046d0ea764326347ea9290bc38fc8f4e945c/';
+const generation='puzzle_studio.generate()';
+const imgRequest=generation+' → '+callImage;
+const gather=(x,y,w,caption,desc)=>N('reflect_gather',x,y,w,'Memory','gather_sources',538,caption,'local',desc);
+const save=(x,y,w,caption,desc)=>N('reflect_save',x,y,w,'Archivist','reflect_save',715,caption,'local',desc);
+
+
+graph('journal',{
+ title:'일기',trigger:'글 또는 그림 입력',width:424,
+ name:'GRAPH',builder:'build_graph',line:346,state:'JournalState',focus:'route',
+ intro:'add_entry()가 원문을 저장하고 run_entry()가 그래프를 실행합니다. 웹에서 입력한 일기는 auto_group = true로 시작합니다.',
+ notes:[
+  ['답변과 건너뛰기','질문이 있으면 현재 실행은 END에서 끝납니다. 답변을 보내면 answer()가 저장한 뒤 phase = route로 다시 시작합니다. 답변은 최대 5개까지 저장할 수 있습니다.'],
+  ['그림 생성으로 바로 이동','질문을 건너뛰거나 분류를 직접 확인하면 confirm()이 장면을 확정합니다. 다음 실행은 phase = draw로 시작해 journal_art로 갑니다.'],
+  ['감정 갤러리 연결','저장한 장면을 브라우저에서 감정별로 분류합니다. 일기 편수에 관계없이 갤러리에 반영됩니다.'],
+ ]},[
+ terminal(S,134,26),
+ N('remember',134,114,178,'Memory','remember',240,'이전 이야기 조회','local','현재 일기의 날짜, 글, 이미지와 답변을 읽습니다. 같은 기록장의 사건마다 최근 장면을 최대 12개까지 가져옵니다.'),
+ N('route',134,204,178,'Router','route',281,'사건 분류 · 질문 판단','model','AI가 한 편을 1~8개 장면으로 나누고 관련 사건을 찾습니다. 인물이나 사건의 관계가 모호해 분류가 달라질 때 짧은 중립 질문을 하나 제안합니다. 문장별 감정·태그·대상·행동도 함께 추출합니다. 서버는 사건 ID와 원문 인용을 검사합니다.','infer_proposal() → '+callText),
+ N('question',332,306,148,'Listener','question',295,'추가 질문 · 답변 대기','local','route에서 이미 만든 질문을 보여 주기 위해 상태를 question으로 저장합니다. 이 함수에서는 AI를 다시 호출하지 않습니다.'),
+ N('review',134,306,178,'Reviewer','review',301,'분류 확인 · 장면 확정','local','자동 분류가 켜져 있으면 store_segments()로 묶음과 장면을 저장합니다. 꺼져 있으면 review 상태에서 사용자 확인을 기다립니다.'),
+ N('journal_art',134,426,178,'Art','illustrate',314,'투명 장면 한 장 생성','image','아직 그림이 없는 첫 장면을 선택합니다. 투명한 배경에 소재를 그린 뒤 윤곽과 퍼즐 정보를 저장합니다. 남은 장면이 있으면 이 노드만 반복합니다.',imgRequest),
+ N('journal_save',134,526,178,'Keeper','finish_entry',334,'일기 저장','local','모든 장면에 그림이 있는지 확인한 뒤 일기 상태를 done으로 바꾸고 종료합니다.'),
+ terminal(E,134,618)
+],[
+ edge(S,'remember','phase ≠ draw','','phase = route',134,63),
+ edge(S,'journal_art','phase = draw','M91 26 H28 Q14 26 14 40 V401 Q14 415 28 415 H45','phase = draw',14,228,true),
+ edge('remember','route'),
+ edge('route','question','proposal.question에 질문이 있음','M223 204 H318 Q332 204 332 218 V277','질문 있음',332,247),
+ edge('route','review','proposal.question이 비어 있음','','질문 없음',134,255),
+ edge('question',E,'','M332 335 V613 Q332 625 320 625 H175'),
+ edge('review','journal_art','auto_group = true','','자동 확정',134,366),
+ edge('review',E,'auto_group = false','M223 306 H232 Q245 306 245 319 V597 Q245 611 231 611 H175','직접 확인',245,367),
+ edge('journal_art','journal_art','pending = true · 미생성 장면이 남음','M84 455 V463 Q84 477 70 477 H28 Q14 477 14 463 V450 Q14 437 27 437 H45','장면 남음',49,476),
+ edge('journal_art','journal_save','pending = false · 모든 장면 저장','','모두 생성',145,477),
+ edge('journal_save',E)
+]);
+graph('reflection',{
+ title:'사건·기간 회고',trigger:'사용자가 별도로 요청',width:392,
+ name:'REFLECTION_GRAPH',builder:'build_reflection_graph',line:737,state:'ReflectionState',focus:'reflect_events',
+ intro:'new_reflection()이 선택한 사건 또는 기간의 원본을 확정합니다.',
+ notes:[
+  ['조건부 AI 호출','자동 배치에서는 한 사건에 소재가 여러 개일 때만 AI가 위치를 정합니다. 전체 구도도 기간 회고일 때만 AI에 요청합니다.'],
+  ['직접 배치','사용자가 확정한 좌표가 있으면 두 계획 단계를 생략합니다. 배경 생성과 원본 합성은 두 경로에 공통입니다.'],
+  ['그림과 출처','기간 회고의 사건 위치를 누르면 해당 시점의 기록을 열 수 있습니다.']
+ ]},[
+ terminal(S,196,26),
+ gather(196,108,184,'회고 자료 조회','선택된 사건과 장면의 출처, 날짜 범위, 저장된 수동 배치가 있는지 읽습니다.'),
+ N('reflect_manual',102,225,174,'Arranger','reflect_manual',654,'직접 정한 위치 적용','local','확정된 좌표와 소재를 연결하고 원래 사건으로 돌아가기 위한 정보를 준비합니다.'),
+ N('reflect_events',290,225,174,'Arranger','event_paintings',575,'사건별 소재 배치','optional','한 사건에 소재가 여러 개일 때만 AI가 배치를 계획합니다. 소재가 하나면 기본 위치를 사용합니다. 사건별 합성 결과는 저장해 재사용합니다.','infer_motif_layout() → '+callText),
+ N('reflect_plan',290,316,174,'Composer','reflect_plan',611,'전체 회고 구도 결정','optional','사건 하나를 회고할 때는 기본 구도를 씁니다. 자동 배치의 기간 회고에서만 AI가 전체 구도를 정합니다. 모든 사건이 한 번씩 포함됐는지 확인합니다.','infer_reflection() → '+callText),
+ N('reflect_art',196,428,190,'Patcher','reflect_art',675,'회고 배경 생성 · 합성','image','직접 정하거나 계산한 위치에 원본 소재를 배치합니다. AI가 배경을 그리면 서버가 원본을 합성하고 사건별 영역을 계산합니다.',imgRequest),
+ save(196,526,190,'그림과 출처 저장','최종 그림과 사건별 위치 정보를 저장하고 회고를 ready로 표시합니다. 회고 이후에도 같은 사건에 새 일기를 이어 쓸 수 있습니다.'),
+ terminal(E,196,618)
+],[
+ edge(S,'reflect_gather'),
+ edge('reflect_gather','reflect_manual','record.placements에 좌표가 있음','M166 137 V151 Q166 164 153 164 H115 Q102 164 102 177 V196','직접 배치',127,164),
+ edge('reflect_gather','reflect_events','record.placements가 비어 있음','M226 137 V151 Q226 164 239 164 H277 Q290 164 290 177 V196','자동 배치',265,164),
+ edge('reflect_manual','reflect_art','','M102 254 V354 Q102 368 116 368 H153 Q166 368 166 381 V399'),
+ edge('reflect_events','reflect_plan'),
+ edge('reflect_plan','reflect_art','','M290 345 V354 Q290 368 276 368 H239 Q226 368 226 381 V399'),
+ edge('reflect_art','reflect_save'),edge('reflect_save',E)
+]);
+
+
+graph('gallery',{
+ title:'희로애락 갤러리',trigger:'일기 저장 후 확인 · 갤러리 진입',width:422,
+ name:'브라우저 + FastAPI',builder:'mood_canvas',line:970,state:'MoodCanvas',focus:'plan_mood',
+ intro:'일기 결과를 읽어 감정별로 묶고 복셀 그래프를 호출하는 구간입니다. 브라우저 함수와 서버의 백그라운드 작업을 함께 표시했습니다.',
+ notes:[
+ ['첫 풍경','AI가 소재를 배치하면 사용자가 ‘한 풍경으로 합치기’를 누릅니다. 저장한 구도는 다시 사용합니다.'],
+ ['기존 풍경 확장','같은 감정에 소재가 추가되면 배치와 배경을 자동 갱신합니다. 새 그림이 로딩될 때까지 이전 풍경을 표시합니다.'],
+ ['미리보기','배경이 없거나 에이전트가 월드를 만들지 못하면 브라우저가 로컬 복셀 분석을 사용합니다.']
+ ]},[
+ terminal(S,164,24),
+ {...N('groupScenes',164,94,194,'Gallery','groupScenes',331,'감정·태그별 장면 묶기','browser','원문과 AI의 문장 단서를 읽고 누락된 단서는 sentenceCues()로 보완합니다. 사용자가 직접 지정한 감정을 우선합니다. 감정이 여러 개인 그림은 여러 방에 들어갈 수 있습니다.'),file:'static/emotions.js'},
+ N('mood_canvas',164,184,194,'Router','mood_canvas',970,'기록장·감정·장면 확인','local','기록장과 감정, 장면 ID 목록으로 버전을 구분합니다. previous_landscape()는 이전에 완성한 모든 소재가 남아 있고 새 소재가 추가됐는지 확인합니다. 일기 화면의 refreshFinished()는 그림을 그리는 중이 아닐 때 두 장 이상인 그룹만 확인합니다.'),
+ N('plan_mood',164,286,194,'Arranger','plan_mood',822,'위치·크기와 배경 설계','model','arrange_mood()가 소재와 문장, 이전 구도와 배경 설명을 전달합니다. 새 그림과 기존 그림을 함께 재배치하고, 검증에 실패하면 한 번 더 요청합니다.','arrange_mood() → '+callText),
+ N('paint_expansion',164,389,194,'Keeper','paint_expansion',811,'확장 작업 중복 방지','local','새 배치가 준비되면 해당 버전에 대해 한 작업만 배경을 그리도록 예약합니다. 저장된 배치가 있으면 mood_canvas()에서도 직접 예약할 수 있습니다.'),
+ N('paint_mood',164,485,194,'Patcher','paint_mood',946,'한 장의 배경 생성','image','확정된 좌표의 투명 소재 레이어를 참조해 배경만 그립니다. 배경을 저장하고 브라우저에서 원본 소재와 겹쳐 표시합니다.',imgRequest),
+ {...N('generate',164,566,194,'World Builder','generate',254,'완성 그림 → 복셀 월드','local','reserve()로 생성 권한을 확보한 경우에만 배경과 소재를 합성하고 일기 원문을 붙여 복셀 그래프를 실행합니다. 이미 준비된 월드는 재사용합니다.'),file:'voxel_agent.py'},
+ terminal(E,164,630)
+],[
+ edge(S,'groupScenes'),edge('groupScenes','mood_canvas'),
+ edge('mood_canvas','plan_mood','새 배치 필요 또는 배치 재시도','','새 구도',164,236),
+ edge('mood_canvas','paint_mood','저장한 배치로 합치기 또는 배경 재시도','M67 184 H16 V485 H67','배치 재사용',16,302,true),
+ edge('mood_canvas','generate','완성 배경에 월드가 없거나 월드 재시도','M261 184 H323 V566 H261','배경 재사용',323,415,true),
+ edge('mood_canvas',E,'완성본 재사용 또는 상태만 조회','M240 155 V131 H397 V630 H207','준비 완료 · 조회',397,304,true),
+ edge('plan_mood','paint_expansion','완성본에 소재가 추가됨','','자동 확장',164,338),
+ edge('plan_mood','paint_mood','최초 배치 후 사용자가 합치기 요청','M67 286 H46 V462 H67','첫 합치기',46,392,true),
+ edge('paint_expansion','paint_mood'),edge('paint_mood','generate'),edge('generate',E)
+]);
+const agent=(id,x,y,role,label,desc)=>N(id,x,y,140,role,'ask',118,label,'model',desc,"ask(s, '"+id+"') → "+callText);
+graph('voxel_agent',{
+ title:'복셀 월드',trigger:'감정별 배경 완성 · 타입 B',width:486,
+ file:'voxel_agent.py',name:'GRAPH',builder:'graph',line:222,state:'State',focus:'vision',
+ intro:'완성된 풍경과 일기 문장을 함께 읽습니다. 장면 분석 결과를 세 작업이 공유하며, 세 결과가 모두 도착하면 입체 모형을 조립합니다.',
+ notes:[
+ ['AI 요청 5회','장면 분석 1회, 병렬 설계 3회, 렌더 검토 1회입니다. 보정에는 모델을 다시 호출하지 않습니다.'],
+ ['저장과 재생','generate()가 월드와 미리보기, 검토 결과를 저장합니다. 브라우저에서 회전·날씨·동작을 실시간으로 표시합니다.']
+ ]},[
+ terminal(S,243,26),
+ agent('vision',243,101,'Vision','장면과 객체 분석','대상의 ID, 외형, 위치, 방향, 크기를 정합니다. 같은 ID를 이후 작업에서 계속 사용합니다.'),
+ agent('terrain',87,228,'Terrain','지형·색상 설계','땅과 수면, 길, 언덕을 16 × 12 격자에 배치합니다.'),
+ agent('models',243,228,'Modeler','입체 블록 설계','객체마다 블록의 좌표, 크기, 색, 움직일 관절을 설계합니다.'),
+ agent('motion',399,228,'Director','문장별 동작 설계','일기에 묘사된 행동에 맞춰 대상과 동작, 이동 거리와 주기를 지정합니다.'),
+ N('assemble',243,351,178,'Builder','build',159,'세 결과 조립 · 렌더','local','객체 ID와 블록을 검사하고 지형과 모형, 동작을 한 장면으로 조립합니다. 검토용 이미지를 렌더링합니다.'),
+ agent('review',301,451,'Reviewer','원본과 렌더 비교','원본과 렌더링한 미리보기를 함께 보고 위치·크기 등 수정할 항목을 반환합니다.'),
+ N('revise',243,548,178,'Builder','build',159,'보정값 적용 · 재조립','local','검토에서 받은 보정값을 반영해 한 번 더 조립합니다. 재검토 루프는 없습니다.'),
+ terminal(E,243,623)
+],[
+ edge(S,'vision'),
+ edge('vision','terrain','','M206 130 V159 H87 V199'),edge('vision','models','','','병렬 실행',243,162),edge('vision','motion','','M280 130 V159 H399 V199'),
+ edge('terrain','assemble','','M87 257 V291 H194 V322'),edge('models','assemble','','','모두 완료',243,290),edge('motion','assemble','','M399 257 V291 H292 V322'),
+ edge('assemble','review'),edge('review','revise','corrections에 보정 항목이 있음','','수정 필요',243,499),
+ edge('review',E,'corrections가 비어 있음','M313 451 H408 V623 H286','수정 없음',408,531,true),edge('revise',E)
+]);
+graph('voxel',{
+ title:'로컬 복셀 분석',trigger:'배경 완성 전 · 에이전트 실패 시',width:314,
+ file:'voxel_vision.py',name:'GRAPH',builder:'build_graph',line:240,state:'VisionState',focus:'world_builder',
+ intro:'소재별 입력 그림을 서버의 로컬 모델로 분석합니다. 브라우저에서 결과를 모아 감정별 미리보기를 만듭니다.',
+ notes:[['실행 환경','ONNX 모델은 서버 CPU에서 실행됩니다. 외부 AI API 호출은 없습니다.'],['표시','브라우저의 makeDiorama()가 소재별 분석 결과와 문장 단서를 이용해 움직이는 입체 장면을 구성합니다.'] ]},[
+ terminal(S,120,19),
+ N('decode',120,76,192,'Decoder','decode',45,'이미지 읽기','local','전송된 그림의 크기와 형식을 확인하고 색과 투명도를 읽습니다.'),
+ N('estimate_depth',120,152,192,'Depth','estimate_depth',83,'깊이 추정','onnx','픽셀마다 상대적인 거리를 계산합니다.'),
+ N('segment',120,228,192,'Segmenter','segment',194,'영역 분할','onnx','배경 영역과 물체를 분류합니다.'),
+ {...N('world_builder',120,304,192,'Builder','world_builder',33,'움직일 대상 선별','local','인식 결과에서 동작을 부여할 대상 목록을 만듭니다.'),file:'voxel_motion.py'},
+ N('motion_director',120,404,192,'Director','motion_director',223,'동작 후보 추론','onnx','대상 이미지를 CLIP으로 분석하고 실패하면 기본 동작을 선택합니다.'),
+ {...N('validate_motion',120,480,192,'Validator','validate_motion',129,'동작 검증','local','객체 종류와 동작의 조합을 검사합니다.'),file:'voxel_motion.py'},
+ N('pack_grid',120,556,192,'Encoder','pack_grid',227,'격자·객체 정보 전송','local','높이, 색상, 종류와 동작을 브라우저가 읽을 수 있도록 변환합니다.'),
+ terminal(E,120,623)
+],[
+ edge(S,'decode'),edge('decode','estimate_depth'),edge('estimate_depth','segment'),edge('segment','world_builder'),
+ edge('world_builder','motion_director','cast에 움직일 대상이 있음','','대상 있음',120,354),
+ edge('world_builder','pack_grid','cast가 비어 있음','M216 304 H273 V556 H216','대상 없음',273,429,true),
+ edge('motion_director','validate_motion'),edge('validate_motion','pack_grid'),edge('pack_grid',E)
+]);
+const el=id=>document.getElementById(id);
+const escapeText=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const colors=k=>'--bg:'+types[k][1]+';--stroke:'+types[k][2]+';--tone:'+types[k][3];
+const roleName=id=>id===S?'START':id===E?'END':id;
+const mono="ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace";
+const sans="-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif";
+const ordinary='#667c8d', branch='#3668a6';
+const svgNS='http://www.w3.org/2000/svg';
+const labelWidth=t=>[...t].reduce((n,c)=>n+(c.charCodeAt(0)>127?13:c===' '?4:7.4),0)+12;
+const text=(x,y,t,size,weight,color,font=sans,anchor='middle')=>
+ '<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" font-family="'+font+'" font-size="'+size+'" font-weight="'+weight+'" fill="'+color+'">'+escapeText(t)+'</text>';
+function markers(prefix){
+ return '<defs>'+[ordinary,branch].map((color,i)=>'<marker id="'+prefix+i+'" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="'+color+'"/></marker>').join('')+'</defs>';
+}
+function drawGraph(g,prefix,selected,interactive){
+ const paths=[],labels=[],boxes=[];
+ for(const e of g.edges){
+   const a=g.lookup[e.from], b=g.lookup[e.to];
+   const path=e.path||('M'+a.x+' '+(a.y+a.h/2)+' V'+(b.y-b.h/2));
+   const color=e.condition?branch:ordinary;
+   paths.push('<path fill="none" d="'+path+'" stroke="'+color+'" stroke-width="1.6" '+(e.condition?'stroke-dasharray="5 3.8" ':'')+'marker-end="url(#'+prefix+Number(Boolean(e.condition))+')"/>');
+   if(e.label){
+    const w=labelWidth(e.label);
+    labels.push('<g transform="translate('+e.lx+' '+e.ly+')'+(e.rotate?' rotate(-90)':'')+'"><rect x="'+(-w/2)+'" y="-10" width="'+w+'" height="20" rx="5" fill="#f5f8ff"/>'+text(0,4.5,e.label,13,600,'#27548a',e.label.includes('phase')?mono:sans)+'</g>');
+   }
+ }
+ for(const n of g.nodes){
+   if(!n.kind){
+    boxes.push('<g transform="translate('+n.x+' '+n.y+')"><rect width="86" height="30" x="-43" y="-15" rx="15" fill="#203846"/>'+text(0,5,n.label,14,650,'white',mono)+'</g>');
+    continue;
+   }
+   const [type,fill,stroke,ink]=types[n.kind];
+   const focus=selected===n.id;
+   const action=interactive?' class="node" data-id="'+n.id+'" role="button" tabindex="0" aria-label="'+n.id+' · '+n.label+' · '+type+'"':'';
+   const nameSize=Math.min(16, (n.w-18)/(n.id.length*.62));
+   boxes.push('<g transform="translate('+n.x+' '+n.y+')"'+action+'>'+
+     (interactive?'<rect class="ring" x="'+(-n.w/2-3.5)+'" y="-32.5" width="'+(n.w+7)+'" height="65" fill="none" rx="11" stroke="'+(focus?'#286a86':'transparent')+'" stroke-width="2"/>':'')+
+     '<rect x="'+(-n.w/2)+'" y="-29" width="'+n.w+'" height="58" rx="8" fill="'+fill+'" stroke="'+stroke+'" stroke-width="1.3"/>'+
+     text(0,-5,n.id,nameSize,650,ink,mono)+text(0,16,n.label,14,520,'#344b59')+'</g>');
+ }
+ return markers(prefix)+paths.join('')+labels.join('')+boxes.join('');
+}
+function diagram(key,selected=''){
+ const g=graphs[key];
+ const cap=g.width*(selected?1.15:1.13);
+ return '<svg class="scheme" data-graph="'+key+'" role="group" aria-label="'+g.title+' 그래프" style="--cap:'+cap+'px" viewBox="0 0 '+g.width+' '+g.height+'" xmlns="'+svgNS+'">'+
+ '<style>.node{cursor:pointer;outline:none}.node:hover .ring,.node:focus-visible .ring{stroke:#4283b5}.node text{pointer-events:none}</style>'+
+ drawGraph(g,(selected?'single':'all')+key,selected,true)+'</svg>';
+}
+el('legend').innerHTML=Object.keys(types).map(k=>'<span class="key" style="'+colors(k)+'"><i></i>'+types[k][0]+'</span>').join('')+
+ '<span class="line-key"><i></i>일반 연결</span><span class="line-key conditional"><i></i>조건 분기</span>';
+el('overview').innerHTML=rows.map((row,r)=>'<div class="graph-row">'+row.map(key=>{
+ const i=currentGraphs.indexOf(key);
+ const g=graphs[key];
+ return '<section class="lane"><button class="lane-title" data-page="'+key+'"><b><span>0'+(i+1)+'</span>'+g.title+'</b><small>'+g.trigger+'</small></button><div class="drawing">'+diagram(key)+'</div></section>';
+}).join('')+'</div>').join('');
+
+
+function details(g,id){
+ const n=g.lookup[id],esc=escapeText;
+ const exits=g.edges.filter(e=>e.from===id).map(e=>{
+  const dest=e.to===E?'<code>END</code>':'<button class="next" data-jump="'+e.to+'">'+e.to+(e.to===id?' ↻':'')+'</button>';
+  return '<div class="exit">'+(e.condition?esc(e.condition)+' → ':'')+dest+'</div>';
+ }).join('');
+ const entry=g.edges.filter(e=>e.from===S).map(e=>e.to===id?'START'+(e.condition?' · '+esc(e.condition):''):'').filter(Boolean);
+ return '<div class="kicker">'+g.name+' · '+g.state+'</div><h2>'+g.title+'</h2><p class="summary">'+g.intro+'</p>'+
+ '<div class="source">'+g.file+'#L'+g.line+' · '+g.builder+'()</div>'+
+ '<div class="block"><div class="row"><span class="badge" style="'+colors(n.kind)+'">'+types[n.kind][0]+'</span><b>'+n.role+'</b></div>'+
+ '<h3>'+n.label+'</h3><div class="source">node · '+id+'</div><p id="description">'+n.description+'</p>'+
+ '<dl><dt>실행 함수</dt><dd><code>'+n.fn+'()</code></dd>'+
+ '<dt>코드 위치</dt><dd><code><a target="_blank" rel="noopener" href="'+repo+(n.file||g.file)+'#L'+n.line+'">'+(n.file||g.file)+':'+n.line+'</a></code></dd>'+
+ (entry.length?'<dt>시작 조건</dt><dd>'+entry.join(', ')+'</dd>':'')+
+ (n.call?'<dt>'+'API 모드'+'</dt><dd><code>'+esc(n.call)+'</code></dd>':'')+
+ '<dt>다음 단계</dt><dd>'+exits+'</dd></dl></div>'+
+ '<div class="block note">'+g.notes.map(([t,body])=>'<p><b class="note-title">'+esc(t)+'</b>　'+esc(body)+'</p>').join('')+'</div>';
+}
+let page='all',selected='';
+function show(key,id,scroll=false){
+ const g=Object.hasOwn(graphs,key)?graphs[key]:null;
+ page=g?key:'all';
+ selected=g?(Object.hasOwn(g.lookup,id)&&g.lookup[id].kind?id:g.focus):'';
+ for(const b of document.querySelectorAll('nav .tab')){
+   if(b.dataset.page===page)b.setAttribute('aria-current','page');
+   else b.removeAttribute('aria-current');
+ }
+ el('overview').hidden=el('notes').hidden=!!g;
+ el('panel').hidden=!g;
+ el('hint').textContent=g?'노드를 선택해 실행 함수와 다음 단계를 확인하세요.':'노드를 누르면 함수와 분기 조건을 볼 수 있습니다.';
+ el('scope').textContent=page==='all'?'LangGraph 4개와 갤러리 연결 구간 1개 · 점선은 조건 분기, 여러 실선은 병렬 실행입니다.':'AI 호출은 API 모드 기준입니다. 채팅 모드에서는 bridge.ask()를 사용합니다.';
+ if(g){
+  el('single').innerHTML=diagram(key,selected);
+  el('info').innerHTML=details(g,selected);
+ }
+ document.title='이야기섬 · '+(g?g.title:'전체 흐름')+' | LangGraph 구조도';
+ if(scroll){
+  const narrow=matchMedia('(max-width:820px)').matches;
+  if(narrow&&g&&id) el('info').scrollIntoView({block:'start'});
+  else if(!g||!id||narrow) window.scrollTo(0,0);
+ }
+}
+function navigate(key,id='',keyboard=false){
+ const hash='#'+key+(id?'/'+id:'');
+ if(location.hash!==hash)history.pushState(null,'',hash);
+ show(key,id,true);
+ if(keyboard&&selected)el('single').querySelector('[data-id="'+selected+'"]').focus({preventScroll:true});
+}
+function handleLocation(){const [key,id]=location.hash.slice(1).split('/');show(key,id);}
+window.addEventListener('hashchange',handleLocation);
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-page],[data-id],[data-jump]');
+ if(!t)return;
+ if(t.dataset.id)navigate(t.closest('svg').dataset.graph,t.dataset.id,e.detail===0);
+ else if(t.dataset.jump)navigate(page,t.dataset.jump,e.detail===0);
+ else navigate(t.dataset.page);
+});
+document.addEventListener('keydown',e=>{
+ if((e.key==='Enter'||e.key===' ')&&e.target.matches('g.node')){
+  e.preventDefault();navigate(e.target.closest('svg').dataset.graph,e.target.dataset.id,true);
+ }
+});
+el('print').onclick=()=>window.print();
+
+// The exported SVG contains its own labels, fills, paths and markers. It needs no script.
+function exportSVG(){
+ const keys=page==='all'?currentGraphs:[page], all=keys.length>1;
+ const width=all?1400:960,height=all?1580:850;
+ const caption=all?'전체 흐름':graphs[page].title;
+ const output=['<svg xmlns="'+svgNS+'" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'" role="img">',
+   '<title>이야기섬 LangGraph · '+caption+'</title><rect width="100%" height="100%" fill="white"/>',
+   text(24,37,'이야기섬  /  LangGraph  ·  '+caption,22,700,'#172a35',sans,'start')];
+ let x=24;
+ for(const [label,fill,stroke] of Object.values(types)){
+  output.push('<rect x="'+x+'" y="58" width="13" height="13" rx="3" stroke="'+stroke+'" fill="'+fill+'"/>',text(x+20,70,label,14,550,'#334959',sans,'start'));
+  x+=labelWidth(label)+38;
+ }
+ output.push('<path d="M'+x+' 65h29" stroke="'+branch+'" stroke-width="2" stroke-dasharray="5 3"/>',text(x+37,70,'조건 분기',14,550,branch,sans,'start'));
+ (all?rows:[keys]).forEach((row,r)=>{
+   const y=730*r;
+   x=all&&r?40:(width-row.reduce((sum,k)=>sum+graphs[k].width,0))/2;
+   if(r)output.push('<path d="M20 815H1380" stroke="#dce3e8"/>');
+   row.forEach((key,i)=>{
+     const g=graphs[key],slot=all&&r?660:g.width,center=x+slot/2;
+     if(i)output.push('<path d="M'+x+' '+(95+y)+'v697" stroke="#dce3e8"/>');
+     output.push(text(center,113+y,all?'0'+(currentGraphs.indexOf(key)+1)+'  '+g.title:g.name,18,670,'#203846',all?sans:mono),
+      text(center,137+y,g.trigger,14,500,'#536777'),
+      '<g transform="translate('+(center-g.width/2)+' '+(150+y)+')">'+drawGraph(g,'save'+key,'',false)+'</g>');
+     x+=slot;
+   });
+ });
+ output.push(text(24,height-23,all?'일기 → 희로애락 갤러리 → 복셀 월드   ·   선택 실행 · 사건 및 기간 회고   /   로컬 복셀 미리보기':graphs[page].file+' · '+graphs[page].builder+'()',14,500,'#536777',sans,'start'),
+  text(width-24,height-23,'7122046',13,500,'#536777',mono,'end'),'</svg>');
+ const url=URL.createObjectURL(new Blob([output.join('')],{type:'image/svg+xml;charset=utf-8'}));
+ const link=document.createElement('a');link.href=url;link.download='story-island-langgraph-'+page+'.svg';link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
+el('download').onclick=exportSVG;
+handleLocation();
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # 이야기섬 · 복셀 월드 실행 그래프
 
-[대화형 HTML](voxel-langgraph.html) · [발표용 SVG](output/playwright/voxel-langgraph.svg) · [주간 그림 B와 C 비교](output/playwright/voxel-01-weekly-bc.mp4) · [동물 움직임](output/playwright/voxel-02-animal-motion.mp4)
+[전체 구조도](langgraph.html) · [복셀 월드 그래프](langgraph.html#voxel_agent) · [로컬 분석 그래프](langgraph.html#voxel)
 
 ## 완성된 감정 그림 · 타입 B
 
