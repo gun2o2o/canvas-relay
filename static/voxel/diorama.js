@@ -15,10 +15,10 @@ function placeBodies(map,land,fine){
   return order.map(b=>{
     const {kind,model}=b;
     const air=['bird','kite','plane','cloud'].includes(model)||kind==='flying';
-    const aquatic=model==='duck'||model==='boat'||(b.kind==='flower'&&map.coverage('water')>.33);
+    const aquatic=b.action==='swim'||model==='duck'||model==='boat'||(b.kind==='flower'&&map.coverage('water')>.33);
     const swim=aquatic&&land.water.length>0;
     const walk=kind==='person'||kind==='animal'||kind==='vehicle';
-    const size=model==='person'?clamp(b.height*11,1.5,3.42):
+    const size=(model==='person'?clamp(b.height*11,1.5,3.42):
       model==='ball'?clamp(b.width*width,.57,1.76):
       model==='bird'?clamp(b.width*width*.58,.82,1.93):
       model==='duck'?clamp(b.width*width*.87,1.75,3.45):
@@ -26,7 +26,7 @@ function placeBodies(map,land,fine){
       kind==='animal'?clamp(b.height*11,1.69,3.24):
       model==='structure'?clamp(b.height*12.5,2.55,5.65):
       kind==='flower'?clamp(b.width*width*.56,.96,2.21):
-      clamp(Math.max(b.height*11,b.width*width),1.35,3.91);
+      clamp(Math.max(b.height*11,b.width*width),1.35,3.91))*(map.scale||1);
     const x=(b.x-.5)*width*(map.isolated ? .84:.94);
     const v=(b.foot-map.horizon)/(1-map.horizon);
     const z=length*(map.isolated?clamp((b.foot-.75)*.53,-.34,.24):clamp(v*.74+b.depth*.16-.405,-.37,.405));
@@ -41,13 +41,14 @@ function placeBodies(map,land,fine){
 }
 
 export function makeDiorama(plan,fine=false){
-  const map=interpret(plan),land=terrain(map,fine),bodies=placeBodies(map,land,fine);
+  const map=plan.parts?emotionMap(plan):interpret(plan),land=terrain(map,fine),bodies=placeBodies(map,land,fine);
   land.decorate();
   planMotion(bodies,land);
   const motions=new Set();
   for(const {b,action,route} of bodies){
     const name=names[b.model]||names[b.kind]||'소재';
-    if(action)motions.add(name+' '+(route?verbs[action]:'둘러보기'));
+    if(b.gesture)motions.add(name+' '+gestures[b.gesture]);
+    else if(action)motions.add(name+' '+(route?verbs[action]:'둘러보기'));
     else if(b.kind!=='structure')motions.add(name);
   }
   if(land.water.length)motions.add('물결');
@@ -72,6 +73,8 @@ export function makeDiorama(plan,fine=false){
     let {x,y,z}=home,yaw=angle,cycle=t,stride=1;
     if(body.action){
       ({x,y,z,yaw,cycle,stride}=pose(body,time));
+    }else if(b.gesture){
+      // Stationary gestures are evaluated below without ambient drift.
     }else if(air){
       const drift=.63;
       x+=drift*Math.sin(t*.76);
@@ -100,6 +103,19 @@ export function makeDiorama(plan,fine=false){
     }else if(b.kind==='ball'){
       y+=.53*Math.abs(Math.sin(t*2.39));yaw+=time*1.62;
     }else if(b.kind!=='structure')yaw+=Math.sin(t*1.64)*.17;
+    if(b.gesture){
+      cycle=t*5;stride=0;
+      if(b.gesture==='jump'){
+        const f=(t%1.4)/1.4;
+        y+=size*2.1*f*(1-f);
+      }else if(b.gesture==='dance'){
+        yaw+=Math.sin(t*4)*.72;stride=1;y+=size*.06*Math.abs(Math.sin(t*5));
+      }else if(b.gesture==='cry'){
+        y-=size*.03*Math.abs(Math.sin(t*6));
+        for(const side of [-1,1])emit(x+size*(side*.1*Math.cos(yaw)+.25*Math.sin(yaw)),y+size*(.74-.24*(t*1.7%1)),z+size*(.25*Math.cos(yaw)-side*.1*Math.sin(yaw)),.055,.09,.055,0x70caff);
+      }else if(b.gesture==='rest'){cycle=0;yaw=angle;}
+      else if(b.gesture==='kick'&&b.kind==='ball'){y+=.58*Math.abs(Math.sin(cycle));}
+    }
     const cos=Math.cos(yaw),sin=Math.sin(yaw);
     draw((a,b,c,w,h,d,color,light)=>{
       emit(x+size*(a*cos+c*sin),y+b*size,z+size*(c*cos-a*sin),w*size,h*size,d*size,
@@ -129,4 +145,40 @@ export function makeDiorama(plan,fine=false){
   }
   return {solid:true,fixed:new Float32Array(land.fixed),rest:animate(0,'sun')[0].slice(),
     animate,motions:[...motions],sky:land.sky};
+}
+
+
+const gestures={jump:'점프',wave:'손 흔들기',dance:'춤추기',kick:'공 차기',rest:'쉬기',cry:'울기'};
+const allowed={
+  person:['walk','run','swim','jump','wave','dance','kick','rest','cry'],
+  animal:['walk','trot','sniff','swim','jump','rest','run'],bird:['fly','glide','rest'],
+  duck:['swim','float','rest'],boat:['float','rest'],ball:['kick','rest'],vehicle:['run','rest']
+};
+export function directBody(b,cues,ordinal=0){
+  const actor=allowed[b.model]?b.model:b.kind;
+  const choices=cues.filter(c=>(c.actor===actor||actor==='ball'&&c.action==='kick')&&allowed[actor]?.includes(c.action));
+  if(!choices.length)return;
+  const {action}=choices[ordinal%choices.length];
+  if(gestures[action]){b.gesture=action;b.action=null;}
+  else b.action=actor==='animal'&&action==='run'?'trot':action;
+}
+
+// Share one terrain and route planner. Keep the palette and geometry of each source.
+export function emotionMap({parts,mood}){
+  const maps=parts.map(({plan})=>interpret(plan));
+  const base=maps.find(m=>!m.isolated)||maps[0],bodies=[];
+  const cols=Math.ceil(Math.sqrt(parts.length)),rows=Math.ceil(parts.length/cols);
+  maps.forEach((map,i)=>{
+    const counts=new Map();
+    for(const b of map.bodies){
+      const k=b.kind;
+      directBody(b,parts[i].cues,counts.get(k)||0);
+      counts.set(k,(counts.get(k)||0)+1);
+      b.x=(i%cols+.18+.64*b.x)/Math.min(cols,parts.length-Math.floor(i/cols)*cols);
+      b.foot=base.horizon+(1-base.horizon)*(Math.floor(i/cols)+.18+.64*b.foot)/rows;
+      bodies.push(b);
+    }
+  });
+  const pond=bodies.some(b=>b.model==='duck'||b.model==='boat'||b.action==='swim');
+  return {...base,isolated:false,bodies,pond,mood,scale:Math.min(1,Math.sqrt(8/Math.max(1,bodies.length)))};
 }

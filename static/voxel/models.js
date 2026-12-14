@@ -35,13 +35,21 @@ function person(b){
       part(s*.227,.757,.014,.057,.082,.082,skin);
       part(s*.093,.771,.226,.045,.066,.026,dark);
       part(s*.139,.712,.224,.056,.028,.019,0xf28b6a);
+      if((b.gesture==='wave'&&s===1)||b.gesture==='dance'||b.gesture==='jump'){
+        const swing=.105*Math.sin(t);
+        part(s*.228,.585,0,.102,.17,.14,shirt);
+        part(s*(.31+swing*.45),.69,0,.093,.13,.1,skin);
+        part(s*(.34+swing),.78,0,.096,.105,.11,skin);
+      }else{
       part(s*.203,.517,-step*s*.039,.101,.17,.161,shade(shirt,-.07));
       part(s*.203,.398,-step*s*.083,.086,.109,.117,skin);
+      }
+      const kick=b.gesture==='kick'&&s===1?Math.max(0,Math.sin(t)):0;
       part(s*.086,.269,s*step*.026,.144,.146,.187,pants);
-      const up=Math.max(0,Math.cos(t)*s)*amount*.048;
-      box(s*.086,.151+up,s*step*.064,.115,.154,.14,skin);
-      box(s*.086,.059+up,.025+s*step*.083,.136,.106,.206,shoe);
-      box(s*.086,.014+up,.025+s*step*.083,.14,.028,.212,cream);
+      const up=Math.max(0,Math.cos(t)*s)*amount*.048+kick*.10;
+      box(s*.086,.151+up,s*step*.064+kick*.085,.115,.154,.14,skin);
+      box(s*.086,.059+up,.025+s*step*.083+kick*.18,.136,.106,.206,shoe);
+      box(s*.086,.014+up,.025+s*step*.083+kick*.18,.14,.028,.212,cream);
     }
   };
 }

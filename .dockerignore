@@ -8,8 +8,6 @@
 !static/app.js
 !static/flow.js
 !static/gallery-mark.svg
-!static/examples/
-!static/examples/sunset-lake.webp
 !bridge.py
 !canvas_art.py
 !assets/
@@ -31,7 +29,6 @@
 !static/minimal.css
 !motif_composer.py
 !journal_calendar.py
-!static/assets/week-landscape.webp
 
 !static/voxel/
 !static/voxel/*.js
@@ -40,3 +37,7 @@
 !voxel_models.py
 !voxel_vision.py
 !voxel_motion.py
+
+!static/emotions.js
+!static/emotions.css
+!voxel_agent.py

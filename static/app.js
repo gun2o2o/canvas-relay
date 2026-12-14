@@ -1,23 +1,12 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");
-let board={size:3,pieces:[],status:"collecting"}, file=null, preview="", submitting=false, screen="studio", polling=false;
-const activeKey="story.puzzle.active.v2";
-const working=()=>submitting||["drawing","composing"].includes(board.status);
-const full=()=>board.pieces.length===board.size**2;
+let board={workflow:'journal',pieces:[]},screen='journal';
+// Only the active notebook supplies content. Retired demo links cannot switch it.
+const recoverMoodBook=new URLSearchParams(location.search).get('demo')==='moods';
+if(location.search||location.pathname==='/index.html')history.replaceState(null,'','/'+location.hash);
 function message(text="",error=false){$("feedback").textContent=text;$("feedback").classList.toggle("bad",error);}
 async function api(url,options){const r=await fetch(url,options);if(r.status===401){location.reload();throw Error("다시 접속해 주세요.");}if(!r.ok){const e=await r.json().catch(()=>({}));throw Error(typeof e.detail==="string"?e.detail:"연결을 확인하고 다시 시도해 주세요.");}return r.json();}
-function remember(){try{localStorage.setItem(activeKey,board.id||"");}catch{}}
-function resetFile(){if(preview)URL.revokeObjectURL(preview);file=null;preview="";$("file").value="";$("attachment").hidden=true;}
-function controls(){
-  const locked=working()||full()||board.legacy;
-  $("words").disabled=$("attach").disabled=$("remove").disabled=!!locked;
-  $("send").disabled=!!locked||(!file&&!$("words").value.trim());
-  $("words").placeholder=full()?"모든 이야기가 모였어요":"어떤 이야기를 담을까요? 글이나 그림을 넣어 주세요";
-  $("export").disabled=!board.painting;
-  $("retry").hidden=board.status!=="error";$("retry").disabled=submitting;
-  for(const b of document.querySelectorAll('[data-size]')){b.disabled=submitting;b.setAttribute('aria-pressed',String(+b.dataset.size===board.size));}
-}
 function cardArt(src,title){const img=new Image();img.src=src;img.alt=title;img.loading="lazy";return img;}
 const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const revealSeen=new Set();
@@ -37,14 +26,13 @@ function renderFragmentStack(stack,pieces){
   }
   return fragments.length;
 }
-function syncBasket(){renderFragmentStack($('stack'),board.pieces);}
 function cancelReveal(){revealEpoch++;for(const a of revealAnimations)a.cancel();revealAnimations=[];revealing=null;$('revealStage').hidden=true;}
 async function beginReveal(force=false){
   if(!board.painting||revealing)return;
   const key=board.id||board.painting;if(!force&&revealSeen.has(key))return;
   if(reducedMotion()){revealSeen.add(key);return;}
   const epoch=++revealEpoch;revealing=key;const g=PuzzleGeometry.layout(board);
-  $('finished').hidden=true;$('basketStage').hidden=true;$('revealStage').hidden=false;
+  $('finished').hidden=true;$('revealStage').hidden=false;
   $('revealCaption').textContent='조각들이 하나의 그림이 되고 있어요';
   const canvas=$('revealCanvas');canvas.className='reveal-canvas';canvas.style.aspectRatio=`${g.cols} / ${g.rows}`;canvas.replaceChildren();
   const image=new Image();image.className='reveal-whole';image.alt='완성된 하나의 풍경';image.src=board.painting;
@@ -78,20 +66,13 @@ function draw(){
   if(board.painting)Object.assign(board,PuzzleGeometry.paintingSize);
   const count=board.pieces.length,g=PuzzleGeometry.layout(board);
   $('finalFrame').style.aspectRatio=`${g.cols} / ${g.rows}`;
-  $("count").textContent=board.sourcePeriod?`${board.landmarks.length}개 이야기 · ${count}개 장면`:board.sourceEvent?`${count}개 장면`:board.legacy?'완성 그림':`${count} / ${board.size**2}`;
-  $("boardName").textContent=board.plan?.title||"이야기 바구니";
-  $("basketStage").hidden=!!board.painting;$("finished").hidden=!board.painting||!!revealing;$("revealStage").hidden=!revealing;
-  $("basketCaption").textContent=board.status==="composing"?"마법을 부리는 중":board.status==="drawing"?"새 이야기 조각을 그리는 중…":count?"바구니를 눌러 조각들을 펼쳐보세요":"첫 이야기를 들려주세요";
-  $("basket").disabled=count===0;$("basketStage").classList.toggle('busy',working());
-  const casting=board.status==='composing';
-  $("magic").hidden=!casting;$("basketStage").classList.toggle('casting',casting);
-  syncBasket();
-  if(board.painting){$("finalArt").src=board.painting;$("finalArt").hidden=false;$("showPieces").hidden=!!board.legacy&&!board.sourceEvent&&!board.sourcePeriod;
+  $("count").textContent=board.sourcePeriod?`${board.landmarks.length}개 이야기 · ${count}개 장면`:`${count}개 장면`;
+  $("boardName").textContent=board.plan?.title||"회고 그림";
+  $('finished').hidden=!!revealing;
+  $('revealStage').hidden=!revealing;
+  if(board.painting){$("finalArt").src=board.painting;$("finalArt").hidden=false;$("showPieces").hidden=!count;
     $("placements").replaceChildren();for(const p of board.plan?.placements||[]){const li=document.createElement('li');li.textContent=`${p.motif} — ${p.placement}`;$("placements").append(li);}$("compositionDetails").hidden=!board.plan?.placements?.length;
   }
-  if(board.status==='error')message(board.error,true);
-  $('form').hidden=!!board.legacy;
-  document.querySelector('.presets').hidden=!!board.legacy;
   $('returnJournal').hidden=!(board.sourceEvent||board.sourcePeriod);
   $('finalMarkers').replaceChildren();
   for(const [i,p] of (board.landmarks||[]).entries()){
@@ -99,26 +80,8 @@ function draw(){
     marker.setAttribute('aria-label',`${p.motif} 원래 이야기 보기`);marker.onclick=()=>Journal.showSource(board.reflection,p.event_id);$('finalMarkers').append(marker);
   }
   if(screen!=='voxel')Flow.update(board);
-  controls();
   if(board.painting&&screen==='studio'&&!revealing&&!revealSeen.has(board.id||board.painting))beginReveal();
 }
-async function refresh(){
-  if(polling||!board.id||board.legacy)return;polling=true;const key=board.id;
-  try{const next=await api('/api/baskets/'+key);if(board.id!==key)return;const changed=next.updated!==board.updated||next.status!==board.status;const added=next.pieces.length>board.pieces.length;board=next;if(changed){draw();if(added&&$("pieceDialog").open)spread();}await Flow.refresh();}
-  catch(e){message(e.message,true);}finally{polling=false;}
-}
-async function newBasket(size){
-  try{const next=await api('/api/baskets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({size})});cancelReveal();board=next;remember();resetFile();$("words").value='';message();showStudio();}catch(e){message(e.message,true);}
-}
-async function submit(e){
-  e.preventDefault();if(working()||full())return;submitting=true;controls();
-  try{if(!board.id)board=await api('/api/baskets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({size:board.size})});remember();
-    const body=new FormData();body.set('words',$("words").value.trim());if(file)body.set('picture',file);body.set('expected',board.pieces.length);body.set('request_id',uid());
-    board=await api(`/api/baskets/${board.id}/pieces`,{method:'POST',body});resetFile();$("words").value='';resize();message();draw();
-  }catch(e){message(e.message,true);await refresh();}finally{submitting=false;controls();}
-}
-async function retry(){if(working())return;submitting=true;controls();try{const body=new FormData();body.set('expected',board.pieces.length);body.set('request_id',uid());board=await api(`/api/baskets/${board.id}/retry`,{method:'POST',body});message();draw();}catch(e){message(e.message,true);}finally{submitting=false;controls();}}
-function accept(files){if(!files.length||working()||full())return;const f=files[0];if(files.length!==1||!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>5*1024*1024)return message('5MB 이하의 JPG, PNG, WEBP 이미지 한 장을 선택해 주세요.',true);resetFile();file=f;preview=URL.createObjectURL(f);$("preview").src=preview;$("filename").textContent=f.name;$("attachment").hidden=false;controls();}
 function shuffled(items){const a=[...items];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 function spread(pieces=board.pieces){
   const wall=$('spread');wall.replaceChildren();const fragments=shuffled(PuzzleGeometry.fragments(pieces));let shown=0;
@@ -150,23 +113,15 @@ function showDetail(title,image,words='',canSave=false){
   $('saveDetail').hidden=!canSave;
   $("detailTitle").textContent=title;$("detailArt").src=image;$("detailArt").alt=title;$("detailWords").textContent=words;$("detail").showModal();}
 function showStudio(){VoxelTab.hide();if($('journal'))$('journal').hidden=true;$('journalNav')?.removeAttribute('aria-current');screen='studio';$("studio").hidden=false;$("gallery").hidden=true;$("galleryNav").removeAttribute('aria-current');history.replaceState(null,'',location.pathname);draw();}
-async function openBasket(id){try{const next=await api('/api/baskets/'+id);cancelReveal();board=next;remember();resetFile();message();showStudio();}catch(e){$("galleryStatus").textContent=e.message;}}
-let loadingGallery=false;
-async function gallery(){
+async function gallery(event){
+  const returning=screen==='voxel';
+  if(event!==false&&!$('flowPanel').hidden)$('flowClose').click();
   VoxelTab.hide();
-  if($('journal'))$('journal').hidden=true;$('journalNav')?.removeAttribute('aria-current');
-  cancelReveal();screen='gallery';$("studio").hidden=true;$("gallery").hidden=false;$("galleryNav").setAttribute('aria-current','page');history.replaceState(null,'','#gallery');
-  if(loadingGallery)return;loadingGallery=true;
-  try{const [baskets,works]=await Promise.all([api('/api/baskets'),api('/api/gallery')]);const shared=new Set(baskets.map(b=>b.shared_id));const wall=$("sharedCollection");wall.replaceChildren();
-    function entry(title,src,tag,click){const b=document.createElement('button');b.className='gallery-card';if(src){const img=cardArt(src,title);img.className='sample-art';b.append(img);}else{const empty=document.createElement('div');empty.className='empty-basket-thumb';empty.textContent='이야기 바구니';b.append(empty);}const meta=document.createElement('span'),t=document.createElement('strong'),small=document.createElement('small');meta.className='card-meta';t.textContent=title;small.textContent=tag;meta.append(t,small);b.append(meta);b.onclick=click;wall.append(b);}
-    for(const b of baskets)entry(b.plan?.title||b.pieces[0]?.title||'이야기 바구니',b.painting||b.pieces.at(-1)?.image,`${b.pieces.length}/${b.size**2} · ${b.status==='ready'?'완성 그림':b.status==='error'?'다시 시도':'바구니'}`,()=>openBasket(b.id));
-    for(const w of works.filter(w=>!shared.has(w.id)))entry(w.title,`/api/gallery/${w.id}/image`,w.filled===w.size**2?(w.cols!==w.rows?'공유 그림':'이전 완성작'):'이전 캔버스',()=>{if(w.filled<w.size**2){showDetail(w.title,`/api/gallery/${w.id}/image`,'이전 방식으로 만든 캔버스입니다. 새 바구니에서 조각을 모아보세요.');return;}cancelReveal();board={id:w.id,size:w.size,...PuzzleGeometry.paintingSize,pieces:Array.from({length:w.size**2},()=>({})),painting:`/api/gallery/${w.id}/image`,plan:{title:w.title},legacy:true,status:'ready'};showStudio();});
-    $("galleryCount").textContent=wall.childElementCount+'개';$("galleryStatus").textContent='';await localLegacy();
-  }catch(e){$("galleryStatus").textContent=e.message;}finally{loadingGallery=false;}
+  $('journal').hidden=true;$('journalNav').removeAttribute('aria-current');
+  cancelReveal();screen='gallery';$('studio').hidden=true;$('gallery').hidden=false;
+  $('galleryNav').setAttribute('aria-current','page');history.replaceState(null,'','#gallery');
+  await EmotionGallery.open(!returning && event!==false);
 }
-// Older local paintings remain readable; the new workflow never rewrites them.
-async function localLegacy(){
-  try{const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('storycanvas-gallery',1);r.onupgradeneeded=()=>r.result.createObjectStore('boards',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});const items=await new Promise((resolve,reject)=>{const r=db.transaction('boards').objectStore('boards').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});db.close();const wall=$("collection");wall.replaceChildren();for(const b of items.filter(b=>!b.sharedId&&b.tiles.length)){const btn=document.createElement('button');btn.className='gallery-card';btn.append(cardArt(b.painting||b.tiles[0].image,'이전 캔버스'));btn.append(document.createTextNode(`이전 캔버스 ${b.id}`));btn.onclick=()=>showDetail('이전 캔버스',b.painting||b.tiles[0].image);wall.append(btn);}$("mineTitle").hidden=!wall.childElementCount;}catch{}}
 // Each adjacent pair uses the same path, for square and landscape boards alike.
 function puzzleSVG(index,source=board){
   const ns='http://www.w3.org/2000/svg',g=PuzzleGeometry.layout(source),step=g.step,pad=step*.2,x=index%g.cols*step,y=Math.floor(index/g.cols)*step,id='clip'+uid();
@@ -181,22 +136,23 @@ function puzzleSVG(index,source=board){
   }
   return svg;
 }
-function resize(){const t=$("words");t.style.height='auto';t.style.height=Math.min(t.scrollHeight,110)+'px';}
 function bind(){
-  $("form").onsubmit=submit;$("retry").onclick=retry;$("words").oninput=()=>{resize();controls();};$("words").onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();if(!$("send").disabled)$("form").requestSubmit();}};
-  $("attach").onclick=()=>$("file").click();$("file").onchange=()=>accept($("file").files);$("remove").onclick=()=>{resetFile();controls();};$("words").onpaste=e=>{if(e.clipboardData.files.length){e.preventDefault();accept(e.clipboardData.files);}};
-  $("form").ondragover=e=>e.preventDefault();$("form").ondrop=e=>{e.preventDefault();accept(e.dataTransfer.files);};$("basket").onclick=$("showPieces").onclick=openPieces;$("closePieces").onclick=()=>$("pieceDialog").close();$("pieceDialog").onclose=()=>$("basket").setAttribute('aria-expanded','false');$("dismiss").onclick=()=>$("detail").close();
+  $("showPieces").onclick=openPieces;$("closePieces").onclick=()=>$("pieceDialog").close();$("pieceDialog").onclose=()=>$("basket").setAttribute('aria-expanded','false');$("dismiss").onclick=()=>$("detail").close();
   $("brand").onclick=()=>Journal.show();
   $("galleryNav").onclick=gallery;
-  for(const button of document.querySelectorAll('[data-size]')){
-    button.onclick=()=>{if(+button.dataset.size!==board.size)newBasket(+button.dataset.size);};
-  }
   $("skipReveal").onclick=()=>{revealSeen.add(board.id||board.painting);cancelReveal();draw();};
   $("replayReveal").onclick=()=>{if(reducedMotion()){message('동작 줄이기 설정에 따라 완성 그림을 바로 표시해요.');return;}beginReveal(true);};
   $('returnJournal').onclick=()=>Journal.show();
   $("export").onclick=()=>savePainting(board.painting);
   $('saveDetail').onclick=()=>savePainting($('detailArt').src);
-  setInterval(()=>{if(screen==='studio')refresh();},1200);setInterval(()=>{if(screen==='gallery'&&!document.hidden)gallery();},10000);
+  setInterval(()=>{if(screen==='gallery'&&!document.hidden)gallery(false);},10000);
 }
-async function init(){bind();try{const id=localStorage.getItem(activeKey);if(id)board=await api('/api/baskets/'+encodeURIComponent(id));}catch{}draw();if(location.hash==='#gallery')gallery();}
-init();
+document.addEventListener('DOMContentLoaded',()=>{
+  bind();
+  if(location.hash==='#gallery')gallery();
+  window.addEventListener('hashchange',()=>{
+    if(location.hash==='#gallery')gallery();
+    else if(location.hash==='#voxel')VoxelTab.show();
+    else Journal.show();
+  });
+});

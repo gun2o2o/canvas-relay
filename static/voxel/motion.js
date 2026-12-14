@@ -58,6 +58,7 @@ export function planMotion(bodies,land){
   }
   for(const body of bodies){
     const {b,home,angle,phase}=body;
+    if(b.gesture)continue;
     const action=b.action||({person:'walk',animal:'trot',bird:'fly',duck:'swim'})[b.model]||
       (b.kind==='animal'?'trot':null);
     if(!gait[action])continue;

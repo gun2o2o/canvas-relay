@@ -19,7 +19,7 @@ class JournalTests(unittest.TestCase):
         self.client=TestClient(app);self.client.__enter__()
         self.client.post('/api/login',json={'password':'test-journal'}).raise_for_status()
         self.book=self.client.post('/api/journal/books',json={}).json()['id']
-        self.raw=gallery_store.SAMPLE.read_bytes()
+        self.raw=(Path(__file__).parent/'fixtures/sunset-lake.webp').read_bytes()
         layout=patch.object(js,'infer_motif_layout',side_effect=lambda parts,sheet:js.MotifPlan(setting='테스트 배경',placements=[js.MotifPlacement(source_id=p['id'],x=(i+.5)/len(parts),y=.5,width=.8/len(parts),height=.7) for i,p in enumerate(parts)]));layout.start();self.addCleanup(layout.stop)
 
     def tearDown(self):
@@ -253,16 +253,6 @@ class JournalTests(unittest.TestCase):
         self.assertEqual((restored['cols'],restored['rows']),(2,2))
         self.assertEqual(restored['sources'],old['sources'])
         self.assertEqual(restored['status'],'ready')
-
-    def test_shared_landscape_has_layout_but_no_diary_or_source_data(self):
-        self.confirm(self.add('공개하지 않을 원래 일기'))
-        r=self.reflection(cols=9,rows=6)
-        response=self.client.post(f'/api/journal/reflections/{r["id"]}/share')
-        response.raise_for_status()
-        shared=next(w for w in self.client.get('/api/gallery').json() if w['id']==response.json()['id'])
-        self.assertEqual((shared['cols'],shared['rows']),(9,6))
-        self.assertFalse({'words','answers','sources','book','event'} & shared.keys())
-        self.client.get(f'/api/gallery/{shared["id"]}/image').raise_for_status()
 
     def test_landscape_bridge_request_specifies_dimensions(self):
         import base64

@@ -2,7 +2,28 @@
 
 [대화형 HTML](voxel-langgraph.html) · [발표용 SVG](output/playwright/voxel-langgraph.svg) · [주간 그림 B와 C 비교](output/playwright/voxel-01-weekly-bc.mp4) · [동물 움직임](output/playwright/voxel-02-animal-motion.mp4)
 
-## 1. 월드 구성 · LangGraph
+## 완성된 감정 그림 · 타입 B
+
+[서버 그래프](voxel_agent.py)와 [브라우저 재생기](static/voxel/agent.js)를 사용합니다. 배경과 소재를 합성한 그림 및 해당 문장을 채팅 작업자 또는 설정한 OpenAI 모델에 전달합니다. 설계 요청은 총 5건입니다. 하나의 채팅 작업자는 병렬 분기의 요청도 순서대로 처리합니다.
+
+```mermaid
+flowchart TD
+    S([START]) --> V["vision · 원본과 일기 해석"]
+    V --> T["terrain · 지형과 색"]
+    V --> M["models · 입체 블록과 관절"]
+    V --> A["motion · 행동과 대상"]
+    T & M & A --> B["assemble · 좌표 검증과 정지 화면 렌더링"]
+    B --> R["review · 원본과 렌더 비교"]
+    R -->|좌표 수정 필요| X["revise · 배치와 크기 수정"]
+    R -->|유지| E([END])
+    X --> E
+    classDef ai fill:#f1efff,stroke:#7d68c8,color:#392779
+    class V,T,M,A,R ai
+```
+
+완료 시 SQLite의 `voxel_islands`에 그림 버전별 장면 JSON, 미리보기와 검토 결과를 저장합니다. 브라우저는 저장된 블록과 동작을 WebGL로 재생합니다. 검토는 정지 화면 기준이며 움직임 자체를 영상으로 재검토하지 않습니다. 생성 실패 시 로컬 미리보기로 전환하고 월드 아래에서 다시 연결할 수 있습니다.
+
+## 1. 로컬 미리보기 · 미완성 그림 및 개별 작품
 
 [분석 요청과 그래프 정의](voxel_vision.py) · [생물 목록과 동작 검증](voxel_motion.py)
 

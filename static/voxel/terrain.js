@@ -21,7 +21,8 @@ export function terrain(map,fine=false){
     return shade(matched?blend(base,map.source(u,v),wet ? .36:.31):base,detail()*.079-.04);
   }
   const land=[...(samples.ground||[]),...(samples.tree||[]),...(samples.flower||[])].filter(green);
-  const grass=blend(0x78ac4c,mean(land,0x89ba56),.41);
+  const naturalGrass=blend(0x78ac4c,mean(land,0x89ba56),.41);
+  const grass=map.mood===undefined?naturalGrass:blend(naturalGrass,[0xb3d769,0xe88757,0x789ec7,0x52ce9b][map.mood],.42);
   const pool=blend(0x329eb7,mean(samples.water||[],0x439dae),.34);
   const sky=mean(samples.sky||[],0x90c4d8),sunset=(sky>>16)>(sky&255)+12;
   const woods=blend(0x428446,mean((samples.tree||[]).filter(green),grass),.48);
@@ -55,7 +56,7 @@ export function terrain(map,fine=false){
     for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){
       if(isWater(x+dx*tile,z+dz*tile))votes++;
     }
-    const wet=!isolated&&k>1&&coverage('water')>.012&&votes>=4;
+    const wet=(map.pond&&((x/width+.23)**2+(z/length-.16)**2<.051))||!isolated&&k>1&&coverage('water')>.012&&votes>=4;
     const path=!isolated&&!wet&&p.kind==='ground'&&!green(p.color)&&(p.color>>16)>(p.color&255)*1.18;
     const high=k<3&&!wet&&p.kind==='tree'&&!isolated;
     grid.push({j,k,x,z,p,wet,path,edge,top:wet?-.17:high ? .22:0});

@@ -92,8 +92,9 @@ export function createWorld(canvas,onOrbit){
     previous=0;invalidate();
   });
   return {
-    load(next,style){
+    load(next,style,prepared){
       plan=next;versions.clear();time=0;
+      if(prepared)versions.set(style,prepared);
       return switchType(style,false);
     },
     switchType,spin,

@@ -2,7 +2,7 @@
 // journal text never enter the reconstruction or the animation rules.
 async function picture(src,signal){
   const url=new URL(src,location.href);
-  if(url.origin!==location.origin)throw Error('다른 사이트의 그림은 열 수 없어요.');
+  if(url.origin!==location.origin&&!/^data:image\/(png|webp|jpeg);base64,/i.test(src))throw Error('다른 사이트의 그림은 열 수 없어요.');
   const response=await fetch(url,{signal});
   if(!response.ok)throw Error('그림을 불러오지 못했어요. 다른 그림을 골라 주세요.');
   return response.blob();
@@ -100,6 +100,6 @@ export async function readPainting(source,signal,progress){
   const plan=await analyze(body,signal,progress);
   progress('voxel_build',plan);
   await overlayMasks(plan,source.parts||[],signal);
-  plan.fine=await finePalette(blob,plan);
+  if(!source.cues)plan.fine=await finePalette(blob,plan);
   return plan;
 }

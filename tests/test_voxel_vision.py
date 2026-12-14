@@ -130,7 +130,7 @@ class VoxelTests(unittest.TestCase):
                          "Run python voxel_models.py or use the studio image for inference")
     def test_local_inference_and_content_cache(self):
         self.login()
-        lake = (Path(vision.__file__).parent / "static/examples/sunset-lake.webp").read_bytes()
+        lake = (Path(__file__).parent / "fixtures/sunset-lake.webp").read_bytes()
         response = self.analyze(lake)
         self.assertEqual(response.status_code, 200)
         plan = response.json()
