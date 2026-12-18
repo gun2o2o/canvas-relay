@@ -1,78 +1,407 @@
-body:has(#gallery:not([hidden])) main{max-width:none;width:100%;margin:0;padding:0}
-#gallery{height:calc(100dvh - 67px);display:flex;flex-direction:column;padding:0;position:relative;overflow:hidden}
-#gallery[hidden]{display:none}
-.feeling-bar,#moodNav,.artCaption{display:flex;align-items:center;gap:8px}
-.feeling-bar{justify-content:space-between;padding:15px 0}
-.moodChoice,#paintMood,#toggleMoodBar,#toWorld,#backMood,.pan,#artMood{font:inherit;font-size:14px;white-space:nowrap;padding:9px 16px;border-radius:30px;border:1px solid #e8e8e8;background:white;color:#222}
-.moodChoice span{font-size:12px;margin-left:6px;opacity:.7}
-.moodChoice[aria-pressed=true],#toWorld{background:#202420;color:white;border-color:transparent}
-#toWorld span{margin-left:12px}
-#toWorld:disabled{opacity:.4}
-.room-window{position:relative;flex:1;min-height:0;overflow:hidden}
-#moodPlane{display:grid;width:200%;height:200%;grid-template:1fr 1fr / 1fr 1fr;transition:transform .65s cubic-bezier(.22,.74,.19,1)}
-.moodRoom{container-type:size;min-width:0;min-height:0;position:relative;overflow:auto;scrollbar-width:none;overscroll-behavior:contain;background:#fff}
-.moodRoom::-webkit-scrollbar{display:none}
-.moodRoom .puzzlePaper,.wholeScenery,.moodEmpty{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.moodBoard{position:relative;width:max(100cqw,150cqh);aspect-ratio:3/2;overflow:hidden;background:white}
-.moodBoard.loading{visibility:hidden}
-.retryPicture{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 18px;border-radius:24px;background:#f2f3ef}
-.puzzlePaper{fill:none}
-.puzzlePaper>path:not(.pieceCover){stroke-opacity:.78}
-.pieceCover{display:none;stroke-linejoin:round}
-@media(prefers-reduced-motion:no-preference){
-  .moodRoom:not([inert]) .intro .pieceCover{display:block;animation:fitPiece 90ms ease-out both}
+body:has(#gallery:not([hidden])) main {
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  padding: 0;
 }
-@keyframes fitPiece{from{opacity:1}to{opacity:0;visibility:hidden}}
-.wholeScenery{object-fit:fill}
-.moodSubject{position:absolute;transform:translate(-50%,-50%);padding:0;display:block}
-.moodSubject img{width:100%;height:100%;display:block;object-fit:contain;transition:transform .3s}
-.moodSubject:hover img{transform:scale(1.04)}
-.moodEmpty{display:grid;place-items:center;color:#585858;padding:18px;text-align:center}
-body:has(#gallery:not([hidden]):not(.showBanner))>.bar,
-#gallery:not(.showBanner) .feeling-bar{display:none}
-#gallery:not(.showBanner){height:100dvh}
-#toggleMoodBar,.moodActions{position:absolute;top:14px;z-index:2}
-#toggleMoodBar{left:14px}
-.moodActions{right:14px;display:flex;gap:6px}
-.feeling-bar{padding:12px 14px 12px 76px;justify-content:flex-start}
-#gallery.showBanner #toggleMoodBar{top:12px}
-#galleryStatus:not(:empty){position:absolute;bottom:50px;left:50%;transform:translateX(-50%);background:white;padding:10px 14px;border-radius:12px}
-#toggleMoodBar,#paintMood,.pan{box-shadow:0 2px 12px #1515150e;background:#ffffffed}
-@media(max-width:1040px){
-  #gallery.showBanner .feeling-bar{padding:57px 8px 10px;justify-content:center;flex-wrap:wrap}
-  #gallery :is(#toggleMoodBar,#paintMood,#toWorld){font-size:12px;padding:9px}
-  .moodActions{right:7px}#toggleMoodBar{left:7px}
+#gallery {
+  height: calc(100dvh - 67px);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  position: relative;
+  overflow: hidden;
 }
-@media(prefers-reduced-motion:reduce){.puzzlePaper,.wholeScenery,.moodSubject img{transition:none}}
-.pan{position:absolute;padding:7px 10px;font-size:13px}
-.pan.left,.pan.right{top:48%}.pan.left{left:0}.pan.right{right:0}
-.pan.down,.pan.up{left:50%;transform:translateX(-50%)}.pan.up{top:1px}.pan.down{bottom:2px}
-#galleryStatus:empty{display:none}
-#artZoom{padding:14px;border:none;border-radius:16px;width:min(88vw,1000px);color:#222}
-#artPicture{width:100%;height:68dvh;object-fit:contain}
-#artClose{position:absolute;right:13px;top:13px;border-radius:50%;background:white;width:40px;height:40px;font-size:24px}
-.artCaption{padding:8px;flex-wrap:wrap}.artCaption>div{flex:1;min-width:130px;overflow-wrap:anywhere}
-#artTags{color:#666;font-size:13px}
-#artZoom:has(#artQuote:not([hidden])) #artPicture{height:clamp(24dvh,100dvh - 235px,64dvh)}
-#artQuote{margin:6px 8px 8px;padding:13px 16px;border-radius:12px;background:#f2f6f2;color:#253d32;font-size:16px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;max-height:22dvh;overflow:auto}
-#artQuote::before{content:'“';margin-right:2px}
-#artQuote::after{content:'”';margin-left:2px}
-#voxelTitle{margin-right:auto!important}
-@media(max-width:650px){.moodChoice span,#toWorld span{display:none}.moodChoice,#paintMood,#toggleMoodBar,#toWorld,#backMood{padding:8px 11px;font-size:13px}#moodNav{gap:3px}.pan{box-shadow:0 1px 6px #0002}.world-heading{flex-wrap:wrap}}
-@media(prefers-reduced-motion:reduce){#moodPlane,.moodArt img{transition:none}}
-
-.moodEmpty>div{background:#fff;border-radius:18px;padding:16px 22px;box-shadow:0 6px 36px #152e2409;pointer-events:auto}
-.moodEmpty button{padding:9px 12px;font-weight:600;color:#224b3b}
-#gallery .moodEmpty{margin:0}
-#gallery .pan{min-height:36px}
-@media(max-width:480px){.moodEmpty>div{max-width:230px}}
-
-
-#galleryStatus.loadingMood:not(:empty){
-  display:grid;gap:10px;bottom:12%;width:min(252px,80vw);padding:14px 20px;
-  font-size:14px;text-align:center;color:#344537;background:#fffffff5;
-  border:1px solid #34453714;box-shadow:0 5px 24px #263c3212;pointer-events:none
+#gallery[hidden] {
+  display: none;
 }
-.loadingMood progress{width:100%;height:6px;border:none;border-radius:6px;overflow:hidden;accent-color:#43785a}
-.loadingMood progress::-webkit-progress-bar{background:#e7eee8}
-.loadingMood progress::-webkit-progress-value{background:#43785a;border-radius:6px}
+.feeling-bar,
+#moodNav,
+.artCaption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.feeling-bar {
+  justify-content: space-between;
+  padding: 15px 0;
+}
+.moodChoice,
+#paintMood,
+#toggleMoodBar,
+#toWorld,
+#backMood,
+.pan,
+#artMood {
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  padding: 9px 16px;
+  border-radius: 30px;
+  border: 1px solid #e8e8e8;
+  background: white;
+  color: #222;
+}
+.moodChoice span {
+  font-size: 12px;
+  margin-left: 6px;
+  opacity: 0.7;
+}
+.moodChoice[aria-pressed='true'],
+#toWorld {
+  background: #202420;
+  color: white;
+  border-color: transparent;
+}
+#toWorld span {
+  margin-left: 12px;
+}
+#toWorld:disabled {
+  opacity: 0.4;
+}
+.room-window {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+#moodPlane {
+  display: grid;
+  width: 200%;
+  height: 200%;
+  grid-template: 1fr 1fr / 1fr 1fr;
+  transition: transform 0.65s cubic-bezier(0.22, 0.74, 0.19, 1);
+}
+.moodRoom {
+  container-type: size;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  overflow: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  background: #fff;
+}
+.moodRoom::-webkit-scrollbar {
+  display: none;
+}
+.moodRoom .puzzlePaper,
+.wholeScenery,
+.moodEmpty {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.moodBoard {
+  position: relative;
+  width: max(100cqw, 150cqh);
+  aspect-ratio: 3/2;
+  overflow: hidden;
+  background: white;
+}
+.moodBoard.loading {
+  visibility: hidden;
+}
+.retryPicture {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 12px 18px;
+  border-radius: 24px;
+  background: #f2f3ef;
+}
+.puzzlePaper {
+  fill: none;
+}
+.puzzlePaper > path:not(.pieceCover) {
+  stroke-opacity: 0.78;
+}
+.pieceCover {
+  display: none;
+  stroke-linejoin: round;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .moodRoom:not([inert]) .intro .pieceCover {
+    display: block;
+    animation: fitPiece 90ms ease-out both;
+  }
+}
+@keyframes fitPiece {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.wholeScenery {
+  object-fit: fill;
+}
+.moodSubject {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  display: block;
+}
+.moodSubject img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  transition: transform 0.3s;
+}
+.moodSubject:hover img {
+  transform: scale(1.04);
+}
+.moodEmpty {
+  display: grid;
+  place-items: center;
+  color: #585858;
+  padding: 18px;
+  text-align: center;
+}
+body:has(#gallery:not([hidden]):not(.showBanner)) > .bar,
+#gallery:not(.showBanner) .feeling-bar {
+  display: none;
+}
+#gallery:not(.showBanner) {
+  height: 100dvh;
+}
+#toggleMoodBar,
+.moodActions {
+  position: absolute;
+  top: 14px;
+  z-index: 2;
+}
+#toggleMoodBar {
+  left: 14px;
+}
+.moodActions {
+  right: 14px;
+  display: flex;
+  gap: 6px;
+}
+.feeling-bar {
+  padding: 12px 14px 12px 76px;
+  justify-content: flex-start;
+}
+#gallery.showBanner #toggleMoodBar {
+  top: 12px;
+}
+#galleryStatus:not(:empty) {
+  position: absolute;
+  bottom: 50px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: white;
+  padding: 10px 14px;
+  border-radius: 12px;
+}
+#toggleMoodBar,
+#paintMood,
+.pan {
+  box-shadow: 0 2px 12px #1515150e;
+  background: #ffffffed;
+}
+@media (max-width: 1040px) {
+  #gallery.showBanner .feeling-bar {
+    padding: 57px 8px 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  #gallery :is(#toggleMoodBar, #paintMood, #toWorld) {
+    font-size: 12px;
+    padding: 9px;
+  }
+  .moodActions {
+    right: 7px;
+  }
+  #toggleMoodBar {
+    left: 7px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .puzzlePaper,
+  .wholeScenery,
+  .moodSubject img {
+    transition: none;
+  }
+}
+.pan {
+  position: absolute;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+.pan.left,
+.pan.right {
+  top: 48%;
+}
+.pan.left {
+  left: 0;
+}
+.pan.right {
+  right: 0;
+}
+.pan.down,
+.pan.up {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.pan.up {
+  top: 1px;
+}
+.pan.down {
+  bottom: 2px;
+}
+#galleryStatus:empty {
+  display: none;
+}
+#artZoom {
+  padding: 14px;
+  border: none;
+  border-radius: 16px;
+  width: min(88vw, 1000px);
+  color: #222;
+}
+#artPicture {
+  width: 100%;
+  height: 68dvh;
+  object-fit: contain;
+}
+#artClose {
+  position: absolute;
+  right: 13px;
+  top: 13px;
+  border-radius: 50%;
+  background: white;
+  width: 40px;
+  height: 40px;
+  font-size: 24px;
+}
+.artCaption {
+  padding: 8px;
+  flex-wrap: wrap;
+}
+.artCaption > div {
+  flex: 1;
+  min-width: 130px;
+  overflow-wrap: anywhere;
+}
+#artTags {
+  color: #666;
+  font-size: 13px;
+}
+#artZoom:has(#artQuote:not([hidden])) #artPicture {
+  height: clamp(24dvh, 100dvh - 235px, 64dvh);
+}
+#artQuote {
+  margin: 6px 8px 8px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  background: #f2f6f2;
+  color: #253d32;
+  font-size: 16px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 22dvh;
+  overflow: auto;
+}
+#artQuote::before {
+  content: '“';
+  margin-right: 2px;
+}
+#artQuote::after {
+  content: '”';
+  margin-left: 2px;
+}
+#voxelTitle {
+  margin-right: auto !important;
+}
+@media (max-width: 650px) {
+  .moodChoice span,
+  #toWorld span {
+    display: none;
+  }
+  .moodChoice,
+  #paintMood,
+  #toggleMoodBar,
+  #toWorld,
+  #backMood {
+    padding: 8px 11px;
+    font-size: 13px;
+  }
+  #moodNav {
+    gap: 3px;
+  }
+  .pan {
+    box-shadow: 0 1px 6px #0002;
+  }
+  .world-heading {
+    flex-wrap: wrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #moodPlane,
+  .moodArt img {
+    transition: none;
+  }
+}
+
+.moodEmpty > div {
+  background: #fff;
+  border-radius: 18px;
+  padding: 16px 22px;
+  box-shadow: 0 6px 36px #152e2409;
+  pointer-events: auto;
+}
+.moodEmpty button {
+  padding: 9px 12px;
+  font-weight: 600;
+  color: #224b3b;
+}
+#gallery .moodEmpty {
+  margin: 0;
+}
+#gallery .pan {
+  min-height: 36px;
+}
+@media (max-width: 480px) {
+  .moodEmpty > div {
+    max-width: 230px;
+  }
+}
+
+#galleryStatus.loadingMood:not(:empty) {
+  display: grid;
+  gap: 10px;
+  bottom: 12%;
+  width: min(252px, 80vw);
+  padding: 14px 20px;
+  font-size: 14px;
+  text-align: center;
+  color: #344537;
+  background: #fffffff5;
+  border: 1px solid #34453714;
+  box-shadow: 0 5px 24px #263c3212;
+  pointer-events: none;
+}
+.loadingMood progress {
+  width: 100%;
+  height: 6px;
+  border: none;
+  border-radius: 6px;
+  overflow: hidden;
+  accent-color: #43785a;
+}
+.loadingMood progress::-webkit-progress-bar {
+  background: #e7eee8;
+}
+.loadingMood progress::-webkit-progress-value {
+  background: #43785a;
+  border-radius: 6px;
+}

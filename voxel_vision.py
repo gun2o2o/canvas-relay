@@ -1,22 +1,24 @@
 """Read a single painting with local vision models. No prompts or sample scenery."""
+
 import asyncio
 import base64
 import json
+import logging
 from collections import OrderedDict
 from functools import lru_cache
 from hashlib import sha256
 from io import BytesIO
-import logging
 from threading import Lock
 from typing import TypedDict
 
+import numpy as np
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from langgraph.graph import END, START, StateGraph
-import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
+
 from voxel_models import ROOT
-from voxel_motion import direct, world_builder, validate_motion
+from voxel_motion import direct, validate_motion, world_builder
 
 router = APIRouter()
 MAX_BYTES = 12 * 1024 * 1024
@@ -63,20 +65,23 @@ def decode(state):
 @lru_cache(maxsize=3)
 def session(name):
     import onnxruntime as ort
+
     options = ort.SessionOptions()
     options.log_severity_level = 3  # dynamic DETR mask dimensions vary with the input
     options.intra_op_num_threads = 3
     options.inter_op_num_threads = 1
     options.enable_cpu_mem_arena = False
-    return ort.InferenceSession(str(ROOT / (name + ".onnx")), options, providers=["CPUExecutionProvider"])
+    return ort.InferenceSession(
+        str(ROOT / (name + ".onnx")), options, providers=["CPUExecutionProvider"]
+    )
 
 
 def tensor(image, multiple, short, limit):
     scale = min(short / min(image.size), limit / max(image.size))
     size = tuple(max(multiple * 4, round(n * scale / multiple) * multiple) for n in image.size)
     pixels = np.asarray(image.resize(size, Image.Resampling.BICUBIC), dtype=np.float32) / 255
-    pixels -= np.array([.485, .456, .406], dtype=np.float32)
-    pixels /= np.array([.229, .224, .225], dtype=np.float32)
+    pixels -= np.array([0.485, 0.456, 0.406], dtype=np.float32)
+    pixels /= np.array([0.229, 0.224, 0.225], dtype=np.float32)
     return np.ascontiguousarray(pixels.transpose(2, 0, 1)[None])
 
 
@@ -92,13 +97,41 @@ def estimate_depth(state):
 
 # COCO panoptic category IDs, grouped by the physical motion they allow.
 GROUPS = {
-    "sky": (157, 187), "cloud": (106, 120), "water": (148, 155, 178),
-    "ground": (111, 114, 115, 116, 117, 118, 124, 125, 126, 136, 140, 145,
-               147, 149, 154, 159, 191, 193, 194),
-    "tree": (94, 97, 129, 169, 184), "flower": (64, 119, 142),
-    "person": (1,), "boat": (9,), "bird": (16,), "animal": tuple(range(17, 26)),
-    "vehicle": (2, 3, 4, 6, 7, 8, 41), "flying": (5, 34, 38), "ball": (37,),
-    "structure": (95, 96, 113, 128, 151, 158, 185, 197), "mountain": (127, 135, 192),
+    "sky": (157, 187),
+    "cloud": (106, 120),
+    "water": (148, 155, 178),
+    "ground": (
+        111,
+        114,
+        115,
+        116,
+        117,
+        118,
+        124,
+        125,
+        126,
+        136,
+        140,
+        145,
+        147,
+        149,
+        154,
+        159,
+        191,
+        193,
+        194,
+    ),
+    "tree": (94, 97, 129, 169, 184),
+    "flower": (64, 119, 142),
+    "person": (1,),
+    "boat": (9,),
+    "bird": (16,),
+    "animal": tuple(range(17, 26)),
+    "vehicle": (2, 3, 4, 6, 7, 8, 41),
+    "flying": (5, 34, 38),
+    "ball": (37,),
+    "structure": (95, 96, 113, 128, 151, 158, 185, 197),
+    "mountain": (127, 135, 192),
 }
 CATEGORY = {category: kind for kind, ids in GROUPS.items() for category in ids}
 
@@ -116,13 +149,14 @@ def classify(logits, boxes, masks, size):
     yy, xx = np.ogrid[:h, :w]
     for i, cls in enumerate(classes):
         score = probs[i, cls]
-        if cls == probs.shape[1] - 1 or score < .47:
+        if cls == probs.shape[1] - 1 or score < 0.47:
             continue
         cx, cy, bw, bh = boxes[i]
         # Restrict each mask to its predicted extent. Broad sky masks can otherwise
         # swallow small objects or cover a whole lake in painterly images.
-        inside = ((abs((xx + .5) / w - cx) <= bw * .52 + .009) &
-                  (abs((yy + .5) / h - cy) <= bh * .52 + .009))
+        inside = (abs((xx + 0.5) / w - cx) <= bw * 0.52 + 0.009) & (
+            abs((yy + 0.5) / h - cy) <= bh * 0.52 + 0.009
+        )
         mask = np.asarray(Image.fromarray(masks[i]).resize((w, h), Image.Resampling.BILINEAR))
         kind = CATEGORY.get(int(cls), "object" if cls < 92 else "surface")
         rank = mask + 2 * np.log(score)
@@ -138,14 +172,14 @@ def classify(logits, boxes, masks, size):
 
 def refine_sky(regions, labels, depth, alpha):
     """Recover small, detached silhouettes against distant sky from inverse depth."""
-    if "sky" not in labels or (alpha < 88).mean() > .14:
+    if "sky" not in labels or (alpha < 88).mean() > 0.14:
         return
     h, w = depth.shape
     near = depth > 12
     sky = np.isin(regions, [i for i, label in enumerate(labels) if label == "sky"])
     # Ignore large land masses, anything connected to the edge, and silhouettes
     # without sky surrounding them. Keep an instance's original semantic label.
-    for row, col in zip(*np.nonzero(near[:h // 2])):
+    for row, col in zip(*np.nonzero(near[: h // 2])):
         if not near[row, col]:
             continue
         stack = [(row, col)]
@@ -154,23 +188,25 @@ def refine_sky(regions, labels, depth, alpha):
         while stack:
             y, x = stack.pop()
             component.append((y, x))
-            for yy, xx in ((y, x-1), (y, x+1), (y-1, x), (y+1, x)):
+            for yy, xx in ((y, x - 1), (y, x + 1), (y - 1, x), (y + 1, x)):
                 if 0 <= yy < h and 0 <= xx < w and near[yy, xx]:
                     near[yy, xx] = False
                     stack.append((yy, xx))
-        if not 6 <= len(component) <= h * w * .04:
+        if not 6 <= len(component) <= h * w * 0.04:
             continue
         ys, xs = np.array(component).T
-        if ys.min() < 2 or ys.max() >= h * .55 or xs.min() < 2 or xs.max() >= w - 2:
+        if ys.min() < 2 or ys.max() >= h * 0.55 or xs.min() < 2 or xs.max() >= w - 2:
             continue
-        area = sky[ys.min()-2:ys.max()+3, xs.min()-2:xs.max()+3]
-        if area.mean() < .5:
+        area = sky[ys.min() - 2 : ys.max() + 3, xs.min() - 2 : xs.max() + 3]
+        if area.mean() < 0.5:
             continue
         counts = np.bincount(regions[ys, xs], minlength=len(labels))
-        found = [i for i, kind in enumerate(labels) if kind in ("bird", "flying", "cloud") and counts[i]]
+        found = [
+            i for i, kind in enumerate(labels) if kind in ("bird", "flying", "cloud") and counts[i]
+        ]
         if found:
             index = max(found, key=lambda i: counts[i])
-        elif counts[0] + sky[ys, xs].sum() >= .9 * len(component) and len(labels) < 255:
+        elif counts[0] + sky[ys, xs].sum() >= 0.9 * len(component) and len(labels) < 255:
             index = len(labels)
             labels.append("flying")
         else:
@@ -185,8 +221,9 @@ def detect(state, resolution):
     # dynamic, unpadded and entirely valid, including non-square paintings.
     mask_shape = model.get_inputs()[1].shape[-2:]
     valid = np.ones((1, *mask_shape), dtype=np.int64)
-    logits, boxes, masks = model.run(["logits", "pred_boxes", "pred_masks"],
-                                     {"pixel_values": pixels, "pixel_mask": valid})
+    logits, boxes, masks = model.run(
+        ["logits", "pred_boxes", "pred_masks"], {"pixel_values": pixels, "pixel_mask": valid}
+    )
     h, w = state["rgba"].shape[:2]
     return classify(logits[0], boxes[0], masks[0], (w, h))
 
@@ -202,7 +239,7 @@ def segment(state):
     # look once at another scale, without changing A's original region map.
     visible = state["rgba"][:, :, 3] >= 88
     missing = visible & np.isin(regions, [i for i, k in enumerate(labels) if k == "surface"])
-    if visible.mean() < .86 and missing.sum() > max(12, visible.sum() * .18):
+    if visible.mean() < 0.86 and missing.sum() > max(12, visible.sum() * 0.18):
         alternate, kinds, ids = detect(state, 512)
         extra = np.zeros_like(regions)
         for i, kind in enumerate(kinds):
@@ -210,7 +247,7 @@ def segment(state):
                 continue
             mask = visible & (alternate == i)
             unseen = missing & mask
-            if unseen.sum() < max(6, mask.sum() * .78):
+            if unseen.sum() < max(6, mask.sum() * 0.78):
                 continue
             extra[unseen] = len(labels)
             labels.append(kind)
@@ -228,10 +265,15 @@ def pack_grid(state):
     h, w = state["depth"].shape
     # Six bytes per cell: source RGBA, relative inverse depth, semantic instance.
     cells = np.dstack((state["rgba"], state["depth"], state["regions"]))
-    result = {"width": w, "height": h, "labels": state["labels"],
-              "director": state.get("director", "idle"), "actors": state.get("actors", []),
-              "categories": state.get("categories", []),
-              "cells": base64.b64encode(cells.tobytes()).decode("ascii")}
+    result = {
+        "width": w,
+        "height": h,
+        "labels": state["labels"],
+        "director": state.get("director", "idle"),
+        "actors": state.get("actors", []),
+        "categories": state.get("categories", []),
+        "cells": base64.b64encode(cells.tobytes()).decode("ascii"),
+    }
     if "extra_regions" in state:
         result["extra"] = base64.b64encode(state["extra_regions"].tobytes()).decode("ascii")
     return {"result": result}
@@ -241,8 +283,9 @@ def build_graph():
     graph = StateGraph(VisionState)
     graph.add_sequence([decode, estimate_depth, segment, world_builder])
     graph.add_sequence([motion_director, validate_motion, pack_grid])
-    graph.add_conditional_edges("world_builder", lambda s: bool(s["cast"]),
-                                {True: "motion_director", False: "pack_grid"})
+    graph.add_conditional_edges(
+        "world_builder", lambda s: bool(s["cast"]), {True: "motion_director", False: "pack_grid"}
+    )
     graph.add_edge(START, "decode")
     graph.add_edge("pack_grid", END)
     return graph.compile()
@@ -272,7 +315,9 @@ def analyze_bytes(raw, notify=None):
             raise
         except Exception as exc:
             logging.getLogger(__name__).exception("Local voxel analysis failed")
-            raise HTTPException(503, "그림을 분석하지 못했어요. 잠시 후 다시 시도해 주세요.") from exc
+            raise HTTPException(
+                503, "그림을 분석하지 못했어요. 잠시 후 다시 시도해 주세요."
+            ) from exc
         _cache[key] = result
         if len(_cache) > 16:
             _cache.popitem(last=False)
@@ -288,6 +333,7 @@ async def live_report(raw):
     def run():
         def report(event):
             loop.call_soon_threadsafe(queue.put_nowait, event)
+
         try:
             report({"result": analyze_bytes(raw, report)})
         except HTTPException as error:

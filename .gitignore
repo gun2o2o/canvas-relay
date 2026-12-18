@@ -34,3 +34,5 @@ __pycache__/
 
 # Local vision weights are downloaded with SHA-256 verification.
 /voxel_models/
+
+.ruff_cache/

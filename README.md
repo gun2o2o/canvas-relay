@@ -18,25 +18,41 @@
 
 **복셀 월드로**를 누르면 저장된 타입 B 월드를 엽니다. 서버 SQLite에 저장하므로 재접속해도 같은 구도에는 AI를 다시 호출하지 않습니다. 배경이 완성되기 전에는 로컬 미리보기를 제공합니다. 에이전트 생성 실패 시 연결 상태를 확인한 뒤 **에이전트 다시 연결**을 누르세요. 그래프 구조는 `/api/flow?workflow=voxel_agent`에서 확인할 수 있습니다.
 
-Docker 빌드 시 고정한 버전의 모델 세 개와 어휘 파일을 내려받고 SHA-256을 검증합니다. Docker 없이 실행할 때는 최초 한 번 `python voxel_models.py`를 실행합니다. 복셀 분석에는 별도 API 키가 필요 없으며 작업실 서버의 CPU에서 실행됩니다. 최근 16개 분석 결과는 프로세스 메모리에 보관합니다.
+Docker 빌드 시 고정한 버전의 모델 세 개와 어휘 파일을 내려받고 SHA-256을 검증합니다. Docker 없이 실행할 때는 최초 한 번 `python voxel_models.py`를 실행합니다. 로컬 미리보기 분석에는 별도 API 키가 필요 없으며 작업실 서버의 CPU에서 실행됩니다. 최근 16개 분석 결과는 프로세스 메모리에 보관합니다.
 
 ## 실행
 
-```sh
-cp -n .env.example .env
-# STUDIO_PASSWORD를 설정합니다. API로 실행하려면 OPENAI_API_KEY도 입력합니다.
-docker compose up --build -d --wait
-```
+[Codex 첫 실행 가이드](AGENTS.md)에서 OpenAI API와 Codex 에이전트 선택 방법, 작업자 연결 및 종료 절차를 확인할 수 있습니다.
 
-[작업실](http://127.0.0.1:8765) · 중지: `docker compose down`.
-기본 포트는 8765이며 첫 방문에 `.env`의 `STUDIO_PASSWORD`를 입력합니다.
-설정 변경 후 `docker compose up -d`를 실행하면 다시 로그인해야 합니다.
-`STORY_BIND=0.0.0.0`은 같은 네트워크에서의 접속에 사용합니다.
+1. 프로젝트 폴더에서 `cp -n .env.example .env`를 실행합니다. 기존 설정은 유지됩니다.
+2. `.env`의 `STUDIO_PASSWORD`에 사이트 접속용 코드를 정합니다. OpenAI로 생성하려면 [API 키 관리](https://platform.openai.com/api-keys)에서 발급한 키를 `OPENAI_API_KEY=` 뒤에 입력합니다. 두 값은 서로 다르게 지정하세요.
+3. `docker compose up -d --build --wait`로 시작한 뒤 [작업실](http://127.0.0.1:8765)에 접속합니다. 접속 코드로 로그인하고 ☰에서 선택된 모드를 확인합니다.
 
-- `STORY_MODE=auto` + `OPENAI_API_KEY`: LangChain ChatOpenAI와 OpenAI Images API 사용.
-- `STORY_MODE=chat`: 별도로 실행 중인 Codex 작업자가 요청을 처리합니다.
-  작업자가 없으면 생성할 수 없습니다. 작업자는 사용자가 재개를 요청할 때만 실행합니다.
-- 키 없는 auto/demo: 연결 안내를 표시합니다. 가짜 AI 분류·그림으로 대체하지 않습니다.
+설정만 바꾼 뒤에는 `docker compose up -d --wait`를 실행하고 다시 로그인합니다. 서버는 시작할 때 설정을 읽습니다. 같은 이름의 셸 환경 변수가 있으면 Compose에서 그 값을 우선합니다. 중지는 `docker compose stop`입니다.
+
+### AI 연결 방식
+
+| `STORY_MODE` | 서버 동작 |
+| --- | --- |
+| `auto` (기본) | 키가 있으면 OpenAI API, 없으면 Codex 채팅 작업자를 선택합니다. |
+| `openai` | OpenAI 전용입니다. 키가 비어 있으면 시작할 때 알려줍니다. |
+| `chat` | 키를 설정해도 채팅 작업자만 사용합니다. 대기는 사용자가 별도로 재개합니다. |
+| `demo` | 저장한 그림과 월드를 열람합니다. 외부 AI 생성은 끕니다. |
+
+OpenAI 모드에서는 별도 채팅 작업자가 필요 없습니다. 일기 분류·배치·복셀 설계는 `OPENAI_MODEL`, 투명 소재와 배경은 `ILLUSTRATION_MODEL`, 받아쓰기는 `TRANSCRIPTION_MODEL`을 씁니다. 기본값은 `.env.example`을 참고하세요. API 오류 시 다른 방식으로 자동 재요청하지 않습니다.
+
+키는 서버의 `.env`에서만 관리하세요. 화면의 모드 표시는 설정을 나타내며 키의 유효성이나 사용 한도를 보장하지 않습니다. API 모드에서는 실제 일기, 이미지, 요청한 음성이 외부로 전송되며 사용료가 발생할 수 있습니다. 완성된 배경의 월드 생성과 새 그림을 추가한 뒤의 재배치도 자동 호출됩니다.
+
+### 코드 위치
+
+| 파일 | 담당 기능 |
+| --- | --- |
+| `workflow.py` | 모드와 모델 선택, LangChain 구조화 응답, API 오류 처리 |
+| `main.py`, `access.py` | 서버, 접속 인증, 파일 입력, 받아쓰기 |
+| `journal_studio.py` | 일기·회고 그래프, 저장, 감정별 배치와 배경 갱신 |
+| `puzzle_studio.py`, `mood_art.py` | 이미지 요청과 레이어 합성 |
+| `voxel_agent.py`, `static/voxel/` | 월드 설계와 검토, 3D 표시 |
+| `bridge.py` | Codex 채팅 작업자와 요청 교환 |
 
 ## 일기에서 이야기로
 

@@ -1,24 +1,23 @@
 import base64
 import io
-import os
 from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
 
-from fastapi import Request, FastAPI, File, Form, HTTPException, UploadFile, BackgroundTasks
+from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from openai import OpenAI
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-import bridge
 import access
+import bridge
 import journal_studio
-import voxel_vision
 import run_trace
-from workflow import CHAT, LIVE
+import voxel_vision
 from canvas_art import provider
+from workflow import CHAT, LIVE, MODE, TRANSCRIPTION_MODEL
 
 
 @asynccontextmanager
@@ -38,24 +37,34 @@ app.include_router(voxel_vision.router)
 
 
 @app.get("/api/flow")
-def flow(workflow: str = 'journal'):
-    graphs={'journal':journal_studio.GRAPH,'reflection':journal_studio.REFLECTION_GRAPH}
-    graphs['voxel_agent']=journal_studio.voxel_agent.GRAPH
+def flow(workflow: str = "journal"):
+    graphs = {"journal": journal_studio.GRAPH, "reflection": journal_studio.REFLECTION_GRAPH}
+    graphs["voxel_agent"] = journal_studio.voxel_agent.GRAPH
     if workflow == "voxel":
         graph = voxel_vision.GRAPH.get_graph()
-        return {"provider": "onnx", "workflow": workflow, "nodes": list(graph.nodes),
-                "edges": [[e.source, e.target] for e in graph.edges]}
+        return {
+            "provider": "onnx",
+            "workflow": workflow,
+            "nodes": list(graph.nodes),
+            "edges": [[e.source, e.target] for e in graph.edges],
+        }
     if workflow in graphs:
-        graph=graphs[workflow]
-        return {"provider":provider(),"workflow":workflow,
-                "nodes":list(graph.get_graph().nodes),"edges":[[e.source,e.target] for e in graph.get_graph().edges],
-                "resume": {"question":"answer -> remember", "review":"confirm -> journal_art"} if workflow=='journal' else {}}
+        graph = graphs[workflow]
+        return {
+            "provider": provider(),
+            "workflow": workflow,
+            "nodes": list(graph.get_graph().nodes),
+            "edges": [[e.source, e.target] for e in graph.get_graph().edges],
+            "resume": {"question": "answer -> remember", "review": "confirm -> journal_art"}
+            if workflow == "journal"
+            else {},
+        }
     raise HTTPException(404, "등록되지 않은 흐름이에요.")
 
 
 @app.get("/api/runs/{run_id}")
-def trace(run_id:str,request:Request):
-    return run_trace.read(run_id,request.cookies.get(access.COOKIE))
+def trace(run_id: str, request: Request):
+    return run_trace.read(run_id, request.cookies.get(access.COOKIE))
 
 
 @app.exception_handler(RequestValidationError)
@@ -65,8 +74,11 @@ async def invalid_request(_request, _exc):
 
 @app.get("/api/status")
 def status(recover_moods: bool = False):
-    result = {"mode": "chat" if CHAT else ("openai" if LIVE else "demo"),
-              "media_api": LIVE, "worker_online": bridge.connected() if CHAT else False}
+    result = {
+        "mode": MODE,
+        "media_api": LIVE,
+        "worker_online": bridge.connected() if CHAT else False,
+    }
     if recover_moods:
         # This was the one public sample book in the former gallery link.
         sample = "d1a4e7c2026121400000000000000001"
@@ -107,20 +119,38 @@ def transcribe(audio: UploadFile = File(...)):
     if not raw or len(raw) > 8 * 1024 * 1024:
         raise HTTPException(422, "8MB 이하의 짧은 음성 파일을 골라 줘.")
     try:
-        result = OpenAI(timeout=55, max_retries=1).audio.transcriptions.create(
-            file=("voice" + ext, raw, audio.content_type or "application/octet-stream"),
-            model=os.getenv("TRANSCRIPTION_MODEL", "gpt-4o-mini-transcribe"), language="ko")
+        with OpenAI(timeout=55, max_retries=1) as client:
+            result = client.audio.transcriptions.create(
+                file=("voice" + ext, raw, audio.content_type or "application/octet-stream"),
+                model=TRANSCRIPTION_MODEL,
+                language="ko",
+            )
     except Exception:
         raise HTTPException(502, "받아쓰기를 마치지 못했어. 파일과 API 연결을 확인해 줘.") from None
     return {"text": result.text.strip()}
 
 
-@app.post('/api/journal/books/{book}/entries', status_code=202)
-def diary_entry(book: str, request: Request, background: BackgroundTasks,
-                words: str = Form('', max_length=4000), picture: UploadFile | None = File(None),
-                day: date = Form(...), auto_group: bool = Form(False), request_id: str = Form(..., pattern=r'^[a-f0-9]{32}$')):
-    return journal_studio.add_entry(book, words, as_image(picture) if picture else None,
-                                   day, request_id, request.cookies.get(access.COOKIE), background, auto_group)
+@app.post("/api/journal/books/{book}/entries", status_code=202)
+def diary_entry(
+    book: str,
+    request: Request,
+    background: BackgroundTasks,
+    words: str = Form("", max_length=4000),
+    picture: UploadFile | None = File(None),
+    day: date = Form(...),
+    auto_group: bool = Form(False),
+    request_id: str = Form(..., pattern=r"^[a-f0-9]{32}$"),
+):
+    return journal_studio.add_entry(
+        book,
+        words,
+        as_image(picture) if picture else None,
+        day,
+        request_id,
+        request.cookies.get(access.COOKIE),
+        background,
+        auto_group,
+    )
 
 
 app.mount("/", StaticFiles(directory=Path(__file__).parent / "static", html=True), name="studio")

@@ -1,7 +1,10 @@
 """Image format and provider settings used by journal and voxel generation."""
+
 import io
 from pathlib import Path
+
 from pydantic import BaseModel
+
 from workflow import CHAT, LIVE
 
 STYLE = Path(__file__).parent / "assets" / "landscape-style.png"

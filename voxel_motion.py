@@ -1,10 +1,11 @@
 """Local motion director. CLIP scores short action descriptions per world object."""
-from functools import lru_cache
+
 import json
 import logging
+from functools import lru_cache
 
-from langchain_core.runnables import RunnableLambda
 import numpy as np
+from langchain_core.runnables import RunnableLambda
 from PIL import Image
 
 from voxel_models import ROOT
@@ -45,13 +46,19 @@ def world_builder(state):
         rows, cols = np.nonzero((regions == index) & valid)
         if len(rows) < 4:
             continue
-        x0, x1, y0, y1 = int(cols.min()), int(cols.max())+1, int(rows.min()), int(rows.max())+1
+        x0, x1, y0, y1 = int(cols.min()), int(cols.max()) + 1, int(rows.min()), int(rows.max()) + 1
         # Use the immediate area at the feet, not just the presence of a lake.
-        water = wet[max(0, y1-2):min(h, y1+max(3, h//12)), max(0, x0-2):x1+2]
-        if kind == "bird" and water.size and water.mean() > .31 and wet.mean() > .012:
+        water = wet[max(0, y1 - 2) : min(h, y1 + max(3, h // 12)), max(0, x0 - 2) : x1 + 2]
+        if kind == "bird" and water.size and water.mean() > 0.31 and wet.mean() > 0.012:
             kind = "duck"
-        cast.append({"id": index, "kind": kind, "box": [x0/w, y0/h, x1/w, y1/h],
-                     "depth": round(float(state["depth"][rows, cols].mean()) / 255, 4)})
+        cast.append(
+            {
+                "id": index,
+                "kind": kind,
+                "box": [x0 / w, y0 / h, x1 / w, y1 / h],
+                "depth": round(float(state["depth"][rows, cols].mean()) / 255, 4),
+            }
+        )
     return {"cast": cast}
 
 
@@ -60,13 +67,19 @@ def prompt_inputs():
     # Deliberately closed vocabulary: all words here are single CLIP tokens.
     # A new multi-token word raises rather than silently producing the wrong ID.
     vocab = json.loads((ROOT / "vocab.json").read_text(encoding="utf8"))
-    rows = [[vocab["<|startoftext|>"], *[vocab[w + "</w>"] for w in phrase.split()],
-             vocab["<|endoftext|>"]] for phrase in ACTIONS.values()]
+    rows = [
+        [
+            vocab["<|startoftext|>"],
+            *[vocab[w + "</w>"] for w in phrase.split()],
+            vocab["<|endoftext|>"],
+        ]
+        for phrase in ACTIONS.values()
+    ]
     tokens = np.zeros((len(rows), max(map(len, rows))), dtype=np.int64)
     attention = np.zeros_like(tokens)
     for i, row in enumerate(rows):
-        tokens[i, :len(row)] = row
-        attention[i, :len(row)] = 1
+        tokens[i, : len(row)] = row
+        attention[i, : len(row)] = 1
     return {"input_ids": tokens, "attention_mask": attention}
 
 
@@ -75,22 +88,23 @@ def crop_actors(batch):
     w, h = image.size
     crops = []
     for actor in actors:
-        l, top, r, bottom = actor["box"]
-        x, y = (r+l)*w/2, (top+bottom)*h/2
-        side = max((r-l)*w, (bottom-top)*h)*1.32
-        x0, y0 = max(0, round(x-side/2)), max(0, round(y-side/2))
-        x1, y1 = min(w, round(x+side/2)), min(h, round(y+side/2))
-        crop = image.crop((x0, y0, max(x0+1,x1), max(y0+1,y1)))
+        left, top, right, bottom = actor["box"]
+        x, y = (right + left) * w / 2, (top + bottom) * h / 2
+        side = max((right - left) * w, (bottom - top) * h) * 1.32
+        x0, y0 = max(0, round(x - side / 2)), max(0, round(y - side / 2))
+        x1, y1 = min(w, round(x + side / 2)), min(h, round(y + side / 2))
+        crop = image.crop((x0, y0, max(x0 + 1, x1), max(y0 + 1, y1)))
         crops.append(np.asarray(crop.resize((224, 224), Image.Resampling.BICUBIC)))
     pixels = np.stack(crops).astype(np.float32) / 255
-    pixels -= np.array([.48145466, .4578275, .40821073], dtype=np.float32)
-    pixels /= np.array([.26862954, .26130258, .27577711], dtype=np.float32)
+    pixels -= np.array([0.48145466, 0.4578275, 0.40821073], dtype=np.float32)
+    pixels /= np.array([0.26862954, 0.26130258, 0.27577711], dtype=np.float32)
     return {**batch, "pixels": np.ascontiguousarray(pixels.transpose(0, 3, 1, 2))}
 
 
 def infer_actions(batch):
-    scores = batch["model"].run(["logits_per_image"],
-                                {"pixel_values": batch["pixels"], **prompt_inputs()})[0]
+    scores = batch["model"].run(
+        ["logits_per_image"], {"pixel_values": batch["pixels"], **prompt_inputs()}
+    )[0]
     return batch["actors"], scores
 
 
@@ -110,7 +124,9 @@ def choose_actions(scored):
     return result
 
 
-DIRECTOR = RunnableLambda(crop_actors) | RunnableLambda(infer_actions) | RunnableLambda(choose_actions)
+DIRECTOR = (
+    RunnableLambda(crop_actors) | RunnableLambda(infer_actions) | RunnableLambda(choose_actions)
+)
 
 
 def direct(state, load_model):
@@ -118,8 +134,11 @@ def direct(state, load_model):
     try:
         model = load_model("motion")
         for i in range(0, len(state["cast"]), 6):
-            choices.update(DIRECTOR.invoke({"actors": state["cast"][i:i+6],
-                                            "image": state["rgb"], "model": model}))
+            choices.update(
+                DIRECTOR.invoke(
+                    {"actors": state["cast"][i : i + 6], "image": state["rgb"], "model": model}
+                )
+            )
         return {"choices": choices, "director": "clip"}
     except Exception:
         logging.getLogger(__name__).exception("Motion analysis failed, using terrain-safe defaults")
