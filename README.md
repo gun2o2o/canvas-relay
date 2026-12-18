@@ -1,237 +1,60 @@
-# 이야기섬 · 이어지는 이야기
+# 이야기섬
 
-글과 그림으로 남긴 일기를 **사건·인물·관계·활동별 이야기 묶음**으로 연결합니다.
-날짜가 연속되지 않아도 같은 이야기를 이어갈 수 있습니다. AI가 제안한 분류는
-사용자가 확인하고 수정한 뒤 그림으로 저장합니다. 화풍은 `assets/landscape-style.png`를 참조합니다.
+이야기섬은 자신의 경험을 말이나 글로 표현하기 어려운 아이가 **일기를 그림으로 남기고, 그 장면을 움직이는 복셀 월드에서 다시 만나는** 서비스입니다.
 
-[대화형 LangGraph 구조도](langgraph.html) · [인쇄용 PDF](langgraph.pdf) · [전체 흐름 SVG](langgraph.svg)
+아이가 짧은 글이나 그림을 보내면 AI가 이전 일기와의 연관성을 살펴보고 장면을 그립니다. 맥락이 부족하면 질문을 하나 건네고, 아이는 답하거나 건너뛸 수 있습니다.
 
-## 감정 갤러리와 복셀 월드
+**희·로·애·락 갤러리**에서는 같은 감정의 그림들이 하나의 풍경을 이룹니다. 그림을 누르면 일기 원문을 볼 수 있고, 감정 분류도 바꿀 수 있습니다. 완성된 풍경에 새 그림이 추가되면 AI가 그림을 다시 배치하고 배경과 복셀 월드를 갱신합니다.
 
-대화(`#journal`), 희로애락 갤러리(`#gallery`), 복셀 월드(`#voxel`)는 같은 기록장을 사용합니다. 대화 탭의 ☰ → 기록장 설정에서 기록장을 선택합니다. 예전 시연 주소로 접속해도 기록장이 바뀌지 않습니다. `?demo=moods`로 접속하면 서버에 남아 있는 희로애락 시연 기록장을 설정의 선택 목록에만 추가합니다. 구형 타일·바구니와 공유 갤러리는 서비스에서 제거했으며 기존 데이터베이스의 저장 자료는 유지합니다.
+## LangChain · LangGraph 구조
 
-갤러리는 희에서 시작합니다. 화면 가장자리의 화살표와 키보드 방향키로 위쪽의 희·로와 아래쪽의 애·락 사이를 이동합니다. 상단 메뉴는 기본으로 숨깁니다. 왼쪽 위 ☰에서 메뉴를 엽니다. 감정별 소재가 바뀌면 갤러리에서 번호를 붙인 그림과 관련 일기 문장을 채팅 작업자 또는 설정한 OpenAI 모델에 전달해 각 소재의 위치와 크기를 정합니다. 기존 완성본은 배경과 저장된 월드 미리보기도 참고합니다. AI 응답을 기다리는 동안 임시 배치를 보여 줍니다. 누락·중복·화면 이탈·큰 겹침을 검사하고 통과한 좌표는 서버에 저장합니다. 연결이 끊겼다면 **AI 배치 다시 시도**를 누르세요. **한 풍경으로 합치기**는 확정된 배치와 배경 설명을 사용해 한 장의 풍경을 그립니다. 같은 기록장·감정·배치에는 저장된 배경을 재사용하고, 완성한 감정에 새 소재가 추가되면 일기장 또는 갤러리를 불러올 때 기존 구도와 새 소재를 함께 검토해 자동으로 재배치합니다. 새 배경이 준비될 때까지 이전 그림을 보여주고, 완성 직후 새 버전의 복셀 월드를 생성합니다. 첫 배경은 직접 합치고, 생성 오류는 갤러리에서 재시도할 수 있습니다. 그림을 눌러 태그를 확인하고 분류를 바꿀 수 있습니다. 변경은 현재 브라우저에 저장됩니다.
+[대화형 구조도](langgraph.html) · [PDF](langgraph.pdf) · [SVG](langgraph.svg)
 
-현재 기록장의 일기 그림은 공유하지 않아도 본인 화면에 표시됩니다. 일기 분류 시 문장별로 태그와 분위기, 등장 대상과 동작을 추출합니다. 여러 분위기를 담은 장면은 해당하는 각 화면에 표시됩니다. 과거 기록은 사용 가능한 문장이나 제목을 기준으로 분류하며, 단서가 없으면 희에 임시 배치합니다. 분류는 아이의 실제 감정을 확정하지 않습니다.
-
-배경이 완성되면 [복셀 에이전트 그래프](VOXEL_LANGGRAPH.md)가 시작됩니다. 기존 완성 그림은 갤러리에서 처음 불러올 때 준비합니다. 채팅 모드에서는 연결된 작업자에게, OpenAI 모드에서는 설정한 모델에 완성 그림과 해당 소재의 일기 문장을 보냅니다. 그림 한 장당 분석, 지형, 모형, 동작, 렌더 검토의 다섯 요청이 발생합니다. 실제 아동의 기록으로 시연하기 전에 데이터 전송 범위와 동의를 확인하세요.
-
-**복셀 월드로**를 누르면 저장된 타입 B 월드를 엽니다. 서버 SQLite에 저장하므로 재접속해도 같은 구도에는 AI를 다시 호출하지 않습니다. 배경이 완성되기 전에는 로컬 미리보기를 제공합니다. 에이전트 생성 실패 시 연결 상태를 확인한 뒤 **에이전트 다시 연결**을 누르세요. 그래프 구조는 `/api/flow?workflow=voxel_agent`에서 확인할 수 있습니다.
-
-Docker 빌드 시 고정한 버전의 모델 세 개와 어휘 파일을 내려받고 SHA-256을 검증합니다. Docker 없이 실행할 때는 최초 한 번 `python voxel_models.py`를 실행합니다. 로컬 미리보기 분석에는 별도 API 키가 필요 없으며 작업실 서버의 CPU에서 실행됩니다. 최근 16개 분석 결과는 프로세스 메모리에 보관합니다.
-
-## 실행
-
-[Codex 첫 실행 가이드](AGENTS.md)에서 OpenAI API와 Codex 에이전트 선택 방법, 작업자 연결 및 종료 절차를 확인할 수 있습니다.
-
-1. 프로젝트 폴더에서 `cp -n .env.example .env`를 실행합니다. 기존 설정은 유지됩니다.
-2. `.env`의 `STUDIO_PASSWORD`에 사이트 접속용 코드를 정합니다. OpenAI로 생성하려면 [API 키 관리](https://platform.openai.com/api-keys)에서 발급한 키를 `OPENAI_API_KEY=` 뒤에 입력합니다. 두 값은 서로 다르게 지정하세요.
-3. `docker compose up -d --build --wait`로 시작한 뒤 [작업실](http://127.0.0.1:8765)에 접속합니다. 접속 코드로 로그인하고 ☰에서 선택된 모드를 확인합니다.
-
-설정만 바꾼 뒤에는 `docker compose up -d --wait`를 실행하고 다시 로그인합니다. 서버는 시작할 때 설정을 읽습니다. 같은 이름의 셸 환경 변수가 있으면 Compose에서 그 값을 우선합니다. 중지는 `docker compose stop`입니다.
-
-### AI 연결 방식
-
-| `STORY_MODE` | 서버 동작 |
-| --- | --- |
-| `auto` (기본) | 키가 있으면 OpenAI API, 없으면 Codex 채팅 작업자를 선택합니다. |
-| `openai` | OpenAI 전용입니다. 키가 비어 있으면 시작할 때 알려줍니다. |
-| `chat` | 키를 설정해도 채팅 작업자만 사용합니다. 대기는 사용자가 별도로 재개합니다. |
-| `demo` | 저장한 그림과 월드를 열람합니다. 외부 AI 생성은 끕니다. |
-
-OpenAI 모드에서는 별도 채팅 작업자가 필요 없습니다. 일기 분류·배치·복셀 설계는 `OPENAI_MODEL`, 투명 소재와 배경은 `ILLUSTRATION_MODEL`, 받아쓰기는 `TRANSCRIPTION_MODEL`을 씁니다. 기본값은 `.env.example`을 참고하세요. API 오류 시 다른 방식으로 자동 재요청하지 않습니다.
-
-키는 서버의 `.env`에서만 관리하세요. 화면의 모드 표시는 설정을 나타내며 키의 유효성이나 사용 한도를 보장하지 않습니다. API 모드에서는 실제 일기, 이미지, 요청한 음성이 외부로 전송되며 사용료가 발생할 수 있습니다. 완성된 배경의 월드 생성과 새 그림을 추가한 뒤의 재배치도 자동 호출됩니다.
-
-### 코드 위치
-
-| 파일 | 담당 기능 |
-| --- | --- |
-| `workflow.py` | 모드와 모델 선택, LangChain 구조화 응답, API 오류 처리 |
-| `main.py`, `access.py` | 서버, 접속 인증, 파일 입력, 받아쓰기 |
-| `journal_studio.py` | 일기·회고 그래프, 저장, 감정별 배치와 배경 갱신 |
-| `puzzle_studio.py`, `mood_art.py` | 이미지 요청과 레이어 합성 |
-| `voxel_agent.py`, `static/voxel/` | 월드 설계와 검토, 3D 표시 |
-| `bridge.py` | Codex 채팅 작업자와 요청 교환 |
-
-## 일기에서 이야기로
-
-1. **이야기** 탭에서 날짜와 일기(최대 4,000자), 선택적으로 그림 한 장을 입력합니다.
-   JPG·PNG·WEBP, 5MB까지 지원합니다. 줄바꿈은 일반 일기처럼 사용합니다.
-2. **Memory → Router**가 이 기록장의 기존 묶음과 각 묶음의 최근 기록을 함께 읽습니다.
-   긴 일기는 여러 장면으로 나눌 수 있고, 주제 개수나 수집 기간을 강제하지 않습니다.
-3. 맥락이 부족하면 **Listener**가 중립적인 질문 하나를 보여 줍니다.
-   답하면 기존 원문·답변·기억으로 다시 분류합니다. 질문은 건너뛸 수도 있습니다.
-4. 웹에서 작성한 일기는 분류 근거를 검증한 뒤 Reviewer가 묶음과 장면을 저장합니다.
-5. **Art → Keeper**가 투명 소재를 그립니다. 모든 장면이 저장되면 일기를 완료하고 대화에 그림을 표시합니다. 감정별 풍경은 갤러리에서 확인합니다.
-6. 이야기 묶음을 열어 날짜별 기록을 확인합니다. 4개/9개를 채우지 않아도 보관되며,
-   하나만 있어도 **지금까지의 이야기로 그림 만들기**를 선택할 수 있습니다.
-   장면은 같은 그림체의 투명 소재로 생성됩니다. 서버가 소재의 비율·투명 영역에 맞춰
-   수십 개 퍼즐 조각으로 나누며, 완전히 빈 조각은 제외합니다. 가로형 3:2 캔버스의 **48×32 격자**에서
-   소재별 영역이 먼저 조립되고 배경이 자동으로 채워집니다.
-7. 완성한 이야기에도 새 기록을 이어 쓸 수 있습니다. 이전 회고 그림은 당시 출처와 함께
-   보존되고 새 기록까지 포함한 그림은 다시 만들 수 있습니다.
-
-추가 질문은 SQLite에 저장됩니다. 수동 검토 API를 사용하는 클라이언트는 확인 단계에서도 대기합니다. 답변이나 수동 확인 요청이
-다음 그래프 실행을 시작하므로 새로고침 후에도 이어집니다. 각 실행은 실제 LangGraph이며,
-아래 점선은 사용자 입력을 기다린 뒤 서버에서 다시 시작하는 경로입니다.
+주황색 노드는 AI를 호출합니다. 점선은 사용자 입력으로 이어지는 흐름입니다.
 
 ```mermaid
 flowchart TD
-  input[일기와 그림] --> memory[Memory · 지난 이야기]
-  memory --> route[Router · 분류 제안]
-  route -->|맥락 부족| question[Listener · 추가 질문]
-  route -->|맥락 충분| review[Reviewer · 이야기 묶음 저장]
-  question -. 답변 .-> memory
-  question -. 건너뛰기 .-> art
-  review --> art[Art · 확인한 장면 생성]
-  art -->|다음 장면| art
-  art --> keeper[Keeper · 장면 확인 및 일기 저장]
+  subgraph diary["일기 · LangGraph"]
+    input(["글 또는 그림"]) --> memory["remember · 이전 일기 조회"]
+    memory --> route["route · 사건과 감정 분류"]
+    route -->|맥락 부족| question["question · 추가 질문"]
+    question -. 답변 .-> memory
+    question -. 건너뛰기 .-> confirm["confirm · 현재 내용 확정"]
+    route -->|맥락 충분| review["review · 장면 확정"]
+    review --> art["illustrate · 장면 그리기"]
+    confirm --> art
+    art -->|남은 장면 있음| art
+    art -->|모두 완성| save["finish_entry · 일기 저장"]
+  end
+
+  subgraph gallery["감정 갤러리 · 브라우저와 FastAPI"]
+    group["groupScenes · 희로애락으로 묶기"] --> lookup["mood_canvas · 기존 풍경 확인"]
+    lookup -->|새 구도 필요| layout["plan_mood · 위치와 크기 결정"]
+    layout -. 처음 합치기 .-> paint["paint_mood · 배경 생성"]
+    layout -->|완성 후 그림 추가| expand["paint_expansion · 중복 생성 방지"]
+    expand --> paint
+    lookup -->|저장된 풍경 있음| world{"복셀 월드가 있나요?"}
+    paint --> world
+  end
+
+  subgraph voxel["복셀 월드 · LangGraph"]
+    vision["vision · 그림과 일기 분석"]
+    vision --> terrain["terrain · 지형 설계"]
+    vision --> models["models · 입체 모형 설계"]
+    vision --> motion["motion · 동작 설계"]
+    terrain --> assemble["assemble · 월드 조립"]
+    models --> assemble
+    motion --> assemble
+    assemble --> check["review · 원본 그림과 비교"]
+    check -->|보정 필요| revise["revise · 위치와 크기 보정"]
+    check -->|통과| show(["복셀 월드 재생"])
+    revise --> show
+  end
+
+  save --> group
+  world -->|없음| vision
+  world -->|있음| show
+
+  classDef ai fill:#fff0db,stroke:#ea8800,color:#713f12
+  class route,art,layout,paint,vision,terrain,models,motion,check ai
 ```
-
-## 사건별 그림과 기간 회고
-
-**이야기를 한 그림으로 모으기**를 누르거나 사건·기간을 선택하면 배치 화면이 열립니다.
-확인하고 그림을 저장한 기록에서 소재를 고를 수 있습니다.
-
-- **이 배치로 완성**을 선택하면 확정한 소재 ID와 좌표를 회고에 저장합니다. 소재를 하나부터
-  최대 30개까지 놓고 드래그나 방향키로 옮길 수 있습니다.
-- **자동 배치로 완성**을 선택하면 LangGraph가 소재의 위치와 크기를 계획합니다.
-  소재 8개 이상을 권장하며, 개별 소재는 최대 5%, 전체 소재는 최대 40%의 면적을 사용합니다.
-
-두 경로 모두 AI가 생성한 배경 위에 원본 소재를 합성합니다. 완성 그림은 가로형 3:2,
-1536×1024입니다. 그림의 사건 위치나 이야기 버튼을 누르면
-회고에 포함된 당시 기록을 볼 수 있습니다.
-
-
-## 에이전트 패널과 호출
-
-우측 ☰는 현재 일기·회고·복셀 월드 작업에 맞는 노드를 보여 줍니다.
-실행 중인 노드가 펼쳐지고 반짝이며, 서버의 실제 단계 이벤트·소요 시간·호출 방식을 표시합니다.
-동작 줄이기 설정에서는 고정 테두리를 사용합니다. Memory/Listener/Reviewer/Keeper 등은
-역할을 붙인 코드 단계이며 각각 별도 LLM인 것은 아닙니다.
-
-- 일기 제출/추가 답변: LangChain 구조화 분류 1회.
-- 사용자 확인: 확인된 장면 수만큼 이미지 생성. 실패 후에는 미생성 장면만 재시도.
-- 감정별 새 구도를 계획하고 배경이 생성되면 복셀 에이전트가 장면을 분석하고 지형·모형·동작을 병렬로 설계한 뒤 렌더 결과를 검토합니다.
-- 직접 배치 회고: 확정한 좌표를 읽고 배경 이미지 1회 생성.
-- 자동 사건 회고: 소재가 여러 개면 `motif_layout` 시각 배치 1회 + 배경 이미지 1회.
-- 자동 기간 회고: 여러 소재를 가진 묶음별 배치 1회 + 전체 구도 분석 1회 + 배경 이미지 1회.
-  재시도 시 같은 회고의 중간 소재 합성은 재사용합니다.
-- 소재 분할·원본 합성·1,536칸 영역 배정은 서버 처리. 자동 조립 효과는 브라우저가 표시합니다.
-  소재 한 장을 수십 조각으로 나눠도 조각마다 AI를 호출하지 않습니다.
-- Chat 모드: `diary_route`, `motif_layout`, `reflection_plan`, `paint` 작업으로 전달합니다.
-  자세한 작업자 프로토콜은 [PUZZLE_WORKER.md](PUZZLE_WORKER.md)에 있습니다.
-
-`GET /api/flow?workflow=journal|reflection|voxel_agent|voxel`로 실제 그래프를 확인할 수 있습니다.
-실행 기록은 로그인 세션별로 접근하며 원문/이미지를 넣지 않습니다. 현재 메모리에 1시간
-보관되어 재시작 후에는 기록 없음으로 표시됩니다. 원문·질문·답변·분류 제안은 SQLite에 남습니다.
-
-## 기록장과 저장
-
-`gallery` Docker 볼륨의 SQLite에 일기, 사건, 조각, 회고, 출처를 저장합니다.
-202 응답 이후 서버가 백그라운드에서 처리합니다. 기록장당 동시 작업을 제한하고,
-확인 버전·요청 ID·미생성 조각 검사를 통해 중복 생성과 저장을 막습니다.
-서버 재시작으로 끊긴 작업은 오류 상태로 보존되며 직접 재시도할 수 있습니다.
-현재 단일 Uvicorn 프로세스 기준입니다.
-
-기록장은 기기 localStorage에 보관하는 ID로 구분합니다. **공용 비밀번호를 사용하는
-조별과제 프로토타입이며 개인 계정의 접근 격리가 아닙니다.** 기록장별로 AI 기억은 분리되지만,
-접속 비밀번호와 기록장 ID를 아는 사용자는 해당 기록을 열 수 있습니다.
-실제 서비스의 개인 계정/권한 관리와 아동 데이터 보관 정책은 별도 구현이 필요합니다.
-
-
-## 검증
-
-다음 명령으로 조각 경계, 투명 소재의 범위, 1,536칸의 대각선 조립 순서를 검증합니다.
-
-```sh
-node tests/test_puzzle_geometry.cjs
-node tests/test_voxel_world.mjs
-node tests/test_emotions.mjs
-```
-
-현재 코드를 반영한 이미지에서 전체 서버 테스트를 실행합니다.
-
-```sh
-docker compose build studio
-docker run --rm -e STORY_MODE=demo -e STUDIO_PASSWORD=test-suite-only \
-  -v "$PWD/tests:/app/tests:ro" my-story-island-studio:latest \
-  python -m unittest discover -s tests -q
-```
-
-복셀 분석 테스트는 Docker 이미지에 포함된 실제 모델로 예시 호수 그림을 읽습니다. 일기 테스트는 AI 응답을 대체해 질문/답변 루프, 여러 묶음 분류, 미완성 사건,
-기간 필터, 출처 연결, 실패 복구, 인증과 기록장별 맥락 분리를 검증합니다.
-실제 AI 품질 평가를 대신하지 않습니다. 회의 원문은 로컬 `docs/transcripts`,
-반영 기준은 `docs/feedback`에 보관하며 공유용으로 선택한 시연 MP4만 Git에 보관합니다. 회의 원문과 녹화 중간 파일, `.env`는 로컬에 보관합니다.
-
-## 전체 실행 흐름
-
-주황색은 AI 호출, 보라색은 소재가 여러 개이거나 기간 회고일 때 조건부 AI 호출, 점선은 사용자 조작으로 다시 시작하는 흐름입니다.
-브라우저는 마법 효과와 조각의 자동 조립을 표시합니다. 복셀 월드의 지형·모형·동작 노드는 병렬로 실행합니다.
-
-```mermaid
-flowchart TD
-  INPUT([날짜 · 글 · 그림]) --> ADD["add_entry() · 원문 저장"]
-  ADD --> MEM["remember() · 날짜를 넘어 기존 사건 조회"]
-  MEM --> ROUTE["route() · AI 분류 · 긴 일기는 여러 장면"]
-  ROUTE -->|맥락 부족| Q["question() · 중립적인 추가 질문"]
-  ROUTE -->|맥락 충분| REVIEW["review() · 분류와 장면 확인"]
-  Q -. 답변 .-> ANSWER["answer() · 답변 저장"]
-  ANSWER -. 재분류 .-> MEM
-  Q -. 건너뛰고 확인 .-> CONFIRM["confirm() · 사용자 수정과 확인 저장"]
-  REVIEW --> ART
-  CONFIRM --> ART["illustrate() · 확인된 장면 생성"]
-  ART -->|미생성 장면 있음| ART
-  ART -->|모두 저장| DONE["finish_entry() · 장면 검증과 일기 저장"]
-  DONE --> GROUP["groupScenes() · 희로애락 분류"]
-  GROUP --> LOOKUP["mood_canvas() · 그림 버전 확인"]
-  LOOKUP -->|새 구도 필요| ARRANGE["plan_mood() · AI 배치"]
-  ARRANGE -. 처음 합치기 .-> BG["paint_mood() · AI 배경 생성"]
-  ARRANGE -->|기존 그림에 새 소재 추가| EXPAND["paint_expansion() · 중복 방지"]
-  EXPAND --> BG
-  LOOKUP -->|저장된 배경| ISLAND["복셀 월드 조회"]
-  BG --> ISLAND
-  ISLAND -->|생성 필요| VISION["vision · 장면 분석"]
-  VISION --> TERRAIN["terrain · 지형"]
-  VISION --> MODELS["models · 입체 모형"]
-  VISION --> MOTION["motion · 행동"]
-  TERRAIN & MODELS & MOTION --> ASSEMBLE["assemble · 월드 조립"]
-  ASSEMBLE --> CHECK["review · 원본과 비교"]
-  CHECK -->|보정 필요| REVISE["revise · 보정 적용"]
-  CHECK -->|통과| SHOW["타입 B 월드 재생"]
-  REVISE --> SHOW
-  ISLAND -->|이미 저장됨| SHOW
-  GROUP -->|배경 미완성 또는 월드 생성 실패| LOCAL["로컬 복셀 미리보기"]
-  DONE --> BASKET["소재를 수십 조각으로 분할 · 브라우저 바구니에 모으기"]
-  BASKET -. 눌러 펼치기 .-> SOURCE["원래 그림 · 원문 · 질문과 답변"]
-  DONE -. 다른 날짜에 이어 쓰기 .-> ADD
-  DONE -. 사건 또는 기간 선택 .-> LAYOUT["브라우저 · 직접 또는 자동 배치 선택"]
-  LAYOUT --> NEW["new_reflection() · 당시 출처 확정"]
-  NEW --> GATHER["gather_sources() · 선택한 기록 조회"]
-  GATHER -->|자동 배치| EVENTS["event_paintings() · 소재 배치 계획 · 원본 합성"]
-  GATHER -->|확정 좌표 있음| MANUAL["reflect_manual() · 확정한 소재와 좌표 불러오기"]
-  EVENTS --> PLAN["reflect_plan() · 기간 회고만 AI 구도 계획 · 누락 검사"]
-  PLAN --> FINAL["reflect_art() · 배경만 AI 생성 · 원본 소재 합성"]
-  MANUAL --> FINAL
-  FINAL --> SAVE["reflect_save() · 가로형 그림과 당시 출처 보존"]
-  NEW -. 진행 표시 .-> MAGIC["브라우저 · 마법을 부리는 중 · 마법봉과 효과"]
-  SAVE --> REVEAL["브라우저 · 소재별 영역 먼저 조립 · 배경 · 이음매 제거"]
-  REVEAL -->|기간 회고| LANDMARK["자유로운 풍경 · 사건 위치 클릭"]
-  LANDMARK --> SNAPSHOT["당시 기록 · 사건 그림"]
-  ART -->|실패| RETRY["retry_entry() · 미생성 장면만 다시 시도"]
-  RETRY -. 재실행 .-> ART
-  EVENTS -->|실패| RR["retry_reflection() · 저장된 사건 그림 재사용"]
-  PLAN -->|실패| RR
-  FINAL -->|실패| RR
-  RR -. 재실행 .-> GATHER
-  classDef ai fill:#fff0db,stroke:#ea8800,color:#713f12;
-  classDef conditional fill:#f3e8ff,stroke:#9333ea,color:#581c87;
-  class ARRANGE,BG,VISION,TERRAIN,MODELS,MOTION,CHECK,ROUTE,ART,FINAL ai;
-  class EVENTS,PLAN conditional;
-```
-
-회의의 초기 제안이 서로 달랐던 부분은 이후 합의와 사용자 선택을 기준으로 적용했습니다.
-네 가지 주제·다음 날 후속 사건·4/9개 기록을 강제하지 않습니다. 입력된 사실만으로
-그림을 완성하고 사건은 계속 이어 쓸 수 있습니다. 감정·화해·결말을 추정하거나 빈 칸을
-채우기 위해 사건을 만들지 않습니다. 조각 수는 화면에 보이는 그림의 분할 단위를 정합니다.
